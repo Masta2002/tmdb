@@ -50,7 +50,7 @@ msgid "Backdrops / posters / logos"
 msgstr "Sfondi / locandine / loghi"
 
 msgid "Behind the scenes"
-msgstr ""
+msgstr "Dietro le quinte"
 
 msgid "Best rated movies"
 msgstr "Film più votati"
@@ -62,7 +62,7 @@ msgid "Birthplace"
 msgstr "Luogo di nascita"
 
 msgid "Bloopers"
-msgstr ""
+msgstr "Papere"
 
 msgid "Born"
 msgstr "Nato/a"
@@ -77,7 +77,7 @@ msgid "CH+/-: scroll text"
 msgstr "CH+/-: scorri testo"
 
 msgid "Canceled"
-msgstr ""
+msgstr "Cancellato"
 
 msgid "Cast"
 msgstr "Cast"
@@ -92,7 +92,7 @@ msgid "Choose a movie list"
 msgstr "Scegli una lista"
 
 msgid "Clip"
-msgstr ""
+msgstr "Clip"
 
 msgid "Collapse"
 msgstr "Comprimi"
@@ -155,7 +155,7 @@ msgid "Edit search"
 msgstr "Modifica ricerca"
 
 msgid "Ended"
-msgstr ""
+msgstr "Conclusa"
 
 msgid "Episodes"
 msgstr "Episodi"
@@ -170,7 +170,7 @@ msgid "Expand/collapse season"
 msgstr "Espandi/comprimi stagione"
 
 msgid "Featurette"
-msgstr ""
+msgstr "Featurette"
 
 msgid "Filmography"
 msgstr "Filmografia"
@@ -191,7 +191,7 @@ msgid "Images"
 msgstr "Immagini"
 
 msgid "In production"
-msgstr ""
+msgstr "In produzione"
 
 msgid "Include adult content"
 msgstr "Includi contenuti per adulti"
@@ -203,7 +203,7 @@ msgid "Info:"
 msgstr "Info:"
 
 msgid "Interview"
-msgstr ""
+msgstr "Intervista"
 
 msgid "Keywords"
 msgstr "Parole chiave"
@@ -310,7 +310,7 @@ msgid "Open the details directly when the search finds only one result"
 msgstr "Apre subito i dettagli se la ricerca trova un solo risultato"
 
 msgid "Opening credits"
-msgstr ""
+msgstr "Titoli di testa"
 
 msgid "Original title:"
 msgstr "Titolo originale:"
@@ -325,10 +325,10 @@ msgid "Person"
 msgstr "Persona"
 
 msgid "Pilot"
-msgstr ""
+msgstr "Episodio pilota"
 
 msgid "Planned"
-msgstr ""
+msgstr "In programma"
 
 msgid "Play"
 msgstr "Riproduci"
@@ -340,7 +340,7 @@ msgid "Popular series"
 msgstr "Serie popolari"
 
 msgid "Post production"
-msgstr ""
+msgstr "Post-produzione"
 
 msgid "Posters"
 msgstr "Locandine"
@@ -355,7 +355,7 @@ msgid "Previous result page"
 msgstr "Pagina risultati precedente"
 
 msgid "Promo"
-msgstr ""
+msgstr "Promo"
 
 msgid "Rating"
 msgstr "Voto"
@@ -379,7 +379,7 @@ msgid "Resolution of the cover saved next to the recording"
 msgstr "Risoluzione della copertina salvata accanto alla registrazione"
 
 msgid "Returning series"
-msgstr ""
+msgstr "Serie in corso"
 
 msgid "Revenue"
 msgstr "Incassi"
@@ -388,7 +388,7 @@ msgid "Reviews"
 msgstr "Recensioni"
 
 msgid "Rumored"
-msgstr ""
+msgstr "Non confermato"
 
 msgid "Runtime:"
 msgstr "Durata:"
@@ -473,7 +473,7 @@ msgid "Spoken languages"
 msgstr "Lingue parlate"
 
 msgid "Stop the running movie first."
-msgstr ""
+msgstr "Ferma prima il film in riproduzione."
 
 msgid "Streaming:"
 msgstr "Streaming:"
@@ -504,7 +504,7 @@ msgstr ""
 "opkg update && opkg install python3-requests python3-pillow"
 
 msgid "Teaser"
-msgstr ""
+msgstr "Teaser"
 
 msgid "The Movie Database gives detailed information about the selected program or movie."
 msgstr "The Movie Database fornisce informazioni dettagliate sul programma o film selezionato."
@@ -513,7 +513,7 @@ msgid "The Movie Database: search, trending, cinema, series"
 msgstr "The Movie Database: ricerca, tendenze, cinema, serie"
 
 msgid "Trailer"
-msgstr ""
+msgstr "Trailer"
 
 msgid "Trailer could not be played."
 msgstr "Impossibile riprodurre il trailer."
@@ -528,10 +528,10 @@ msgid "Upcoming movies"
 msgstr "Prossime uscite"
 
 msgid "Vignette"
-msgstr ""
+msgstr "Vignette"
 
 msgid "YouTube refused the stream."
-msgstr ""
+msgstr "YouTube ha rifiutato lo stream."
 
 #, python-brace-format
 msgid "{n} episode"
