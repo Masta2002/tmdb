@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-19 16:18+0200\n"
+"POT-Creation-Date: 2026-12-20 11:36+0000\n"
 "PO-Revision-Date: 2026-05-19 16:22+0100\n"
 "Last-Translator: endriu4321 <www.sat-4-all.com>\n"
 "Language-Team: endriu\n"
@@ -17,7 +17,7 @@ msgstr ""
 "X-Poedit-SourceCharset: UTF-8\n"
 "X-Poedit-SearchPath-0: C:/Users/michael/Desktop/Plugins/Plugin tmdb/tmdb\n"
 
-#: ../tmdb.py:623
+#: ../tmdb.py:681
 msgid "Author:"
 msgstr "Autor:"
 
@@ -29,7 +29,7 @@ msgstr "Rozdzielczość tła"
 msgid "Backdrop Resolution:"
 msgstr "Rozdzielczość tła:"
 
-#: ../tmdb.py:1018
+#: ../tmdb.py:1045
 msgid "Backdrop saved!"
 msgstr "Tło zapisane!"
 
@@ -37,15 +37,7 @@ msgstr "Tło zapisane!"
 msgid "Best rated movies"
 msgstr "Najlepiej oceniane filmy"
 
-#: ../tmdb.py:1350
-msgid "Birthplace"
-msgstr "Miejsce urodzenia"
-
-#: ../tmdb.py:1348
-msgid "Born"
-msgstr "Urodził/a się w"
-
-#: ../tmdb.py:590 ../tmdb.py:597 ../tmdb.py:627 ../tmdb.py:764
+#: ../tmdb.py:648 ../tmdb.py:655 ../tmdb.py:685
 msgid "Cast"
 msgstr "Obsada"
 
@@ -57,15 +49,15 @@ msgstr "Sprawdź certyfikat SSL"
 msgid "Check SSL certificate:"
 msgstr "Sprawdź certyfikat SSL:"
 
-#: ../tmdb.py:300
+#: ../tmdb.py:297
 msgid "Choose a movie list"
 msgstr "Wybierz listę filmów"
 
-#: ../tmdb.py:1199 ../tmdb.py:1551
+#: ../tmdb.py:1219 ../tmdb.py:1625
 msgid "Collapse"
 msgstr "Rozwiń"
 
-#: ../tmdb.py:619
+#: ../tmdb.py:677
 msgid "Countries:"
 msgstr "Kraj:"
 
@@ -85,160 +77,146 @@ msgstr "Rozdzielczość okładki i tła"
 msgid "Cover and Backdrop Resolution:"
 msgstr "Rozdzielczość okładki i tła:"
 
-#: ../tmdb.py:1000
+#: ../tmdb.py:1027
 msgid "Cover saved!"
 msgstr "Okładka zapisana!"
-
-#: ../tmdb.py:779
-msgid "Crew"
-msgstr "Obsada"
 
 #: ../tmdb.py:336
 msgid "Current movies in cinemas"
 msgstr "Aktualne filmy w kinach"
 
-#: ../tmdb.py:449
-msgid "Data not found!"
-msgstr "Nie znaleziono danych!"
-
-#: ../tmdb.py:650
+#: ../tmdb.py:706
 msgid "Delete movie EIT file"
 msgstr "Usuń plik EIT filmu"
 
-#: ../tmdb.py:307 ../tmdb.py:1074 ../tmdb.py:1197
+#: ../tmdb.py:304 ../tmdb.py:1101 ../tmdb.py:1217
 msgid "Details"
 msgstr "Szczegóły"
 
-#: ../tmdb.py:1448
+#: ../tmdb.py:1476
 msgid "Details down"
 msgstr "Szczegóły poniżej"
 
-#: ../tmdb.py:1449
+#: ../tmdb.py:1477
 msgid "Details up"
 msgstr "Szczegóły powyżej"
 
-#: ../tmdb.py:1352
-msgid "Died"
-msgstr "Zmarł"
-
-#: ../tmdb.py:621
+#: ../tmdb.py:679
 msgid "Director:"
 msgstr "Reżyser:"
 
-#: ../tmdb.py:1039
+#: ../tmdb.py:1066
 msgid "EIT file deleted!"
 msgstr "Plik EIT został usunięty!"
 
-#: ../tmdb.py:299 ../tmdb.py:302 ../tmdb.py:308
+#: ../tmdb.py:296 ../tmdb.py:299 ../tmdb.py:305
 msgid "Edit search"
 msgstr "Edytuj wyszukiwanie"
 
-#: ../tmdb.py:290 ../tmdb.py:297 ../tmdb.py:306 ../tmdb.py:335 ../tmdb.py:591
-#: ../tmdb.py:596 ../tmdb.py:626 ../tmdb.py:1061 ../tmdb.py:1066
-#: ../tmdb.py:1073 ../tmdb.py:1272 ../tmdb.py:1277 ../tmdb.py:1283
-#: ../tmdb.py:1445 ../tmdb.py:1452 ../tmdb.py:1460 ../tmdb.py:1633
-#: ../tmdb.py:1640 ../tmdb.py:1645
+#: ../tmdb.py:287 ../tmdb.py:294 ../tmdb.py:303 ../tmdb.py:335 ../tmdb.py:649
+#: ../tmdb.py:654 ../tmdb.py:684 ../tmdb.py:1088 ../tmdb.py:1093
+#: ../tmdb.py:1100 ../tmdb.py:1292 ../tmdb.py:1297 ../tmdb.py:1303
+#: ../tmdb.py:1473 ../tmdb.py:1480 ../tmdb.py:1488 ../tmdb.py:1724
+#: ../tmdb.py:1731 ../tmdb.py:1736
 msgid "Exit"
 msgstr "Wyjdź"
 
-#: ../tmdb.py:1199 ../tmdb.py:1461 ../tmdb.py:1551
+#: ../tmdb.py:1219 ../tmdb.py:1489 ../tmdb.py:1625 ../tmdb.py:1627
 msgid "Expand"
 msgstr "Rozwiń"
 
-#: ../tmdb.py:1444 ../tmdb.py:1453
+#: ../tmdb.py:1472 ../tmdb.py:1481
 msgid "Expand/collapse season"
 msgstr "Rozwiń/zwiń sezon"
 
-#: ../tmdb.py:1326
+#: ../tmdb.py:1354
 msgid "Female"
 msgstr "Kobieta"
 
-#: ../tmdb.py:599
+#: ../tmdb.py:657
 msgid "File operations"
 msgstr "Operacje na plikach"
 
-#: ../tmdb.py:1354
-msgid "Gender"
-msgstr "Płeć"
-
-#: ../tmdb.py:607
+#: ../tmdb.py:665
 msgid "Genre:"
 msgstr "Gatunek:"
-
-#: ../tmdb.py:1402
-msgid "Known acting credits"
-msgstr "Znane role aktorskie"
-
-#: ../tmdb.py:1329
-msgid "Known as: "
-msgstr "Znany jako: "
 
 #: ../setup.xml
 msgid "Language"
 msgstr "Język"
 
-#: ../tmdb.py:316 ../setup.xml
+#: ../tmdb.py:313 ../setup.xml
 msgid "Language:"
 msgstr "Język:"
 
-#: ../tmdb.py:1284
+#: ../tmdb.py:1304
 msgid "List"
 msgstr "Lista"
 
-#: ../tmdb.py:1278
+#: ../tmdb.py:1298
 msgid "List shows as search results"
 msgstr "Lista wyświetlana jako wyniki wyszukiwania"
 
-#: ../tmdb.py:305 ../tmdb.py:605 ../tmdb.py:681 ../tmdb.py:1072 ../tmdb.py:1095
-#: ../tmdb.py:1132 ../tmdb.py:1281 ../tmdb.py:1304 ../tmdb.py:1458
-#: ../tmdb.py:1477 ../tmdb.py:1492 ../tmdb.py:1643 ../tmdb.py:1660
+#: ../tmdb.py:302 ../tmdb.py:663 ../tmdb.py:737 ../tmdb.py:1099 ../tmdb.py:1120
+#: ../tmdb.py:1155 ../tmdb.py:1301 ../tmdb.py:1324 ../tmdb.py:1486
+#: ../tmdb.py:1509 ../tmdb.py:1525 ../tmdb.py:1734 ../tmdb.py:1749
 msgid "Loading..."
 msgstr "Ładuję ..."
 
-#: ../tmdb.py:310 ../tmdb.py:630 ../tmdb.py:1076
+#: ../tmdb.py:307 ../tmdb.py:688 ../tmdb.py:1103
 msgid "MENU"
 msgstr "Menu"
 
-#: ../tmdb.py:1326
+#: ../tmdb.py:1354
 msgid "Male"
 msgstr "Mężczyzna"
 
-#: ../tmdb.py:309 ../tmdb.py:629
+#: ../tmdb.py:306 ../tmdb.py:687
 msgid "More"
 msgstr "Więcej"
 
-#: ../tmdb.py:411
+#: ../tmdb.py:419
 msgid "Movie"
 msgstr "Film"
 
-#: ../tmdb.py:1030
+#: ../tmdb.py:1057
 msgid "Movie description saved!"
 msgstr "Opis filmu został zapisany!"
 
-#: ../tmdb.py:331 ../tmdb.py:453
+#: ../tmdb.py:1452
+#, fuzzy
+msgid "No acting credits found"
+msgstr "Znane role aktorskie"
+
+#: ../tmdb.py:92
+#, fuzzy
+msgid "No description available."
+msgstr "Opis filmu został zapisany!"
+
+#: ../tmdb.py:331 ../tmdb.py:467
 #, python-format
 msgid "No results for %s"
 msgstr "Brak wyników dla: %s"
 
-#: ../tmdb.py:1165
+#: ../tmdb.py:1185
 msgid "No results found"
 msgstr "Brak wyników"
 
-#: ../tmdb.py:385 ../tmdb.py:710 ../tmdb.py:1105 ../tmdb.py:1125
-#: ../tmdb.py:1167 ../tmdb.py:1309 ../tmdb.py:1413 ../tmdb.py:1485
-#: ../tmdb.py:1526 ../tmdb.py:1669 ../tmdb.py:1696
+#: ../tmdb.py:393 ../tmdb.py:761 ../tmdb.py:1130 ../tmdb.py:1148
+#: ../tmdb.py:1187 ../tmdb.py:1339 ../tmdb.py:1439 ../tmdb.py:1517
+#: ../tmdb.py:1562 ../tmdb.py:1757 ../tmdb.py:1783
 msgid "No results found, or does not respond!"
 msgstr "Nie znaleziono wyników lub nie odpowiada!"
 
-#: ../tmdb.py:1694
+#: ../tmdb.py:1781
 msgid "No reviews."
 msgstr "Brak recenzji."
 
-#: ../tmdb.py:1326
+#: ../tmdb.py:1354
 msgid "Non-binary"
 msgstr "Niebinarny"
 
-#: ../tmdb.py:314
+#: ../tmdb.py:311
 msgid ""
 "Original\n"
 "Title:"
@@ -246,33 +224,33 @@ msgstr ""
 "Tytuł\n"
 "oryginalny:"
 
-#: ../tmdb.py:293
+#: ../tmdb.py:290
 msgid "Overview down or next list page"
 msgstr "Przegląd w dół lub następna strona listy"
 
-#: ../tmdb.py:294
+#: ../tmdb.py:291
 msgid "Overview up or previous list page"
 msgstr "Przegląd w górę lub poprzednia strona listy"
 
-#: ../tmdb.py:296 ../tmdb.py:595 ../tmdb.py:1064 ../tmdb.py:1276
-#: ../tmdb.py:1450 ../tmdb.py:1638
+#: ../tmdb.py:293 ../tmdb.py:653 ../tmdb.py:1091 ../tmdb.py:1296
+#: ../tmdb.py:1478 ../tmdb.py:1729
 msgid "Page down"
 msgstr "Strona w dół"
 
-#: ../tmdb.py:295 ../tmdb.py:594 ../tmdb.py:1065 ../tmdb.py:1275
-#: ../tmdb.py:1451 ../tmdb.py:1639
+#: ../tmdb.py:292 ../tmdb.py:652 ../tmdb.py:1092 ../tmdb.py:1295
+#: ../tmdb.py:1479 ../tmdb.py:1730
 msgid "Page up"
 msgstr "Strona w górę"
+
+#: ../tmdb.py:419
+msgid "Person"
+msgstr ""
 
 #: ../tmdb.py:338
 msgid "Popular movies"
 msgstr "Popularne Filmy"
 
-#: ../tmdb.py:1358
-msgid "Popularity"
-msgstr "Popularność"
-
-#: ../tmdb.py:318
+#: ../tmdb.py:315
 msgid "Rating:"
 msgstr "Ocena:"
 
@@ -280,71 +258,67 @@ msgstr "Ocena:"
 msgid "Recommendations"
 msgstr "Zalecenia"
 
-#: ../tmdb.py:278 ../tmdb.py:443 ../tmdb.py:451
+#: ../tmdb.py:275 ../tmdb.py:465
 #, python-format
 msgid "Results for %s"
 msgstr "Wyniki dla: %s"
 
-#: ../tmdb.py:1636
+#: ../tmdb.py:1727
 msgid "Review down"
 msgstr "Recenzja w dół"
 
-#: ../tmdb.py:1637
+#: ../tmdb.py:1728
 msgid "Review up"
 msgstr "Recenzja w górę"
 
-#: ../tmdb.py:601
+#: ../tmdb.py:659
 msgid "Reviews"
 msgstr "Recenzje"
 
-#: ../tmdb.py:615
+#: ../tmdb.py:673
 msgid "Runtime:"
 msgstr "Czas:"
 
-#: ../tmdb.py:652
+#: ../tmdb.py:708
 msgid "Save movie backdrop"
 msgstr "Zapisz tło filmu"
 
-#: ../tmdb.py:651
+#: ../tmdb.py:707
 msgid "Save movie cover"
 msgstr "Zapisz okładkę filmu"
 
-#: ../tmdb.py:649
+#: ../tmdb.py:705
 msgid "Save movie description"
 msgstr "Zapisz opis filmu"
 
-#: ../tmdb.py:359
+#: ../tmdb.py:362
 #, python-format
 msgid "Search for %s ..."
 msgstr "Wyszukaj %s ..."
 
-#: ../tmdb.py:555
+#: ../tmdb.py:613
 msgid "Search for Movie:"
 msgstr "Szukaj Filmu:"
 
-#: ../tmdb.py:837
-msgid "Season"
-msgstr "Sezon"
-
-#: ../tmdb.py:598 ../tmdb.py:628 ../tmdb.py:839
+#: ../tmdb.py:656 ../tmdb.py:686
 msgid "Seasons"
 msgstr "Sezony"
 
-#: ../tmdb.py:940
+#: ../tmdb.py:968
 msgid "Select Video"
 msgstr "Wybierz wideo"
 
-#: ../tmdb.py:292 ../tmdb.py:593 ../tmdb.py:1062 ../tmdb.py:1274
-#: ../tmdb.py:1447 ../tmdb.py:1635
+#: ../tmdb.py:289 ../tmdb.py:651 ../tmdb.py:1089 ../tmdb.py:1294
+#: ../tmdb.py:1475 ../tmdb.py:1726
 msgid "Selection down"
 msgstr "Wybór w dół"
 
-#: ../tmdb.py:291 ../tmdb.py:592 ../tmdb.py:1063 ../tmdb.py:1273
-#: ../tmdb.py:1446 ../tmdb.py:1634
+#: ../tmdb.py:288 ../tmdb.py:650 ../tmdb.py:1090 ../tmdb.py:1293
+#: ../tmdb.py:1474 ../tmdb.py:1725
 msgid "Selection up"
 msgstr "Wybór w górę"
 
-#: ../tmdb.py:411
+#: ../tmdb.py:419
 msgid "Series"
 msgstr "Seria"
 
@@ -352,16 +326,16 @@ msgstr "Seria"
 msgid "Settings for The Movie Database."
 msgstr "Ustawienia TMDB."
 
-#: ../tmdb.py:301 ../tmdb.py:600 ../tmdb.py:1068 ../tmdb.py:1069
-#: ../tmdb.py:1075 ../tmdb.py:1454 ../tmdb.py:1455 ../tmdb.py:1462
+#: ../tmdb.py:298 ../tmdb.py:658 ../tmdb.py:1095 ../tmdb.py:1096
+#: ../tmdb.py:1102 ../tmdb.py:1482 ../tmdb.py:1483 ../tmdb.py:1490
 msgid "Setup"
 msgstr "Ustawienia"
 
-#: ../tmdb.py:602
+#: ../tmdb.py:660
 msgid "Show Trailer"
 msgstr "Pokaż trailer"
 
-#: ../tmdb.py:289 ../tmdb.py:298 ../tmdb.py:1060 ../tmdb.py:1067
+#: ../tmdb.py:286 ../tmdb.py:295 ../tmdb.py:1087 ../tmdb.py:1094
 msgid "Show details"
 msgstr "Pokaż szczegóły"
 
@@ -369,7 +343,7 @@ msgstr "Pokaż szczegóły"
 msgid "Show details if single result"
 msgstr "Pokaż szczegóły, jeśli wynik jest pojedynczy"
 
-#: ../plugin.py:23 ../tmdb.py:70
+#: ../tmdb.py:70 ../plugin.py:23
 msgid "Show movie details from TMDB"
 msgstr "Pokaż szczegóły filmu z TMDB"
 
@@ -377,7 +351,7 @@ msgstr "Pokaż szczegóły filmu z TMDB"
 msgid "Similar movies"
 msgstr "Podobne filmy"
 
-#: ../tmdb.py:625
+#: ../tmdb.py:683
 msgid "Studio:"
 msgstr "Studio:"
 
@@ -401,14 +375,14 @@ msgstr "Szukaj w TMDB"
 msgid "TMDB settings"
 msgstr "TMDB ustawienia"
 
-#: ../tmdb.py:278 ../tmdb.py:305 ../tmdb.py:331 ../tmdb.py:359 ../tmdb.py:385
-#: ../tmdb.py:441 ../tmdb.py:443 ../tmdb.py:449 ../tmdb.py:451 ../tmdb.py:453
-#: ../tmdb.py:605 ../tmdb.py:681 ../tmdb.py:710 ../tmdb.py:1072 ../tmdb.py:1095
-#: ../tmdb.py:1105 ../tmdb.py:1125 ../tmdb.py:1132 ../tmdb.py:1165
-#: ../tmdb.py:1167 ../tmdb.py:1281 ../tmdb.py:1304 ../tmdb.py:1309
-#: ../tmdb.py:1413 ../tmdb.py:1458 ../tmdb.py:1477 ../tmdb.py:1485
-#: ../tmdb.py:1492 ../tmdb.py:1526 ../tmdb.py:1643 ../tmdb.py:1660
-#: ../tmdb.py:1669 ../tmdb.py:1696
+#: ../tmdb.py:275 ../tmdb.py:302 ../tmdb.py:331 ../tmdb.py:362 ../tmdb.py:393
+#: ../tmdb.py:465 ../tmdb.py:467 ../tmdb.py:663 ../tmdb.py:737 ../tmdb.py:761
+#: ../tmdb.py:1099 ../tmdb.py:1120 ../tmdb.py:1130 ../tmdb.py:1148
+#: ../tmdb.py:1155 ../tmdb.py:1185 ../tmdb.py:1187 ../tmdb.py:1301
+#: ../tmdb.py:1324 ../tmdb.py:1339 ../tmdb.py:1439 ../tmdb.py:1452
+#: ../tmdb.py:1486 ../tmdb.py:1509 ../tmdb.py:1517 ../tmdb.py:1525
+#: ../tmdb.py:1562 ../tmdb.py:1734 ../tmdb.py:1749 ../tmdb.py:1757
+#: ../tmdb.py:1783
 msgid "TMDB: "
 msgstr "TMDB: "
 
@@ -420,39 +394,19 @@ msgstr "Baza danych filmów zawiera szczegółowe informacje o wybranym programi
 msgid "Upcoming movies"
 msgstr "Nadchodzące filmy"
 
-#: ../tmdb.py:815
+#: ../tmdb.py:849
 msgid "Various"
 msgstr "Różne"
 
-#: ../tmdb.py:612
+#: ../tmdb.py:670
 msgid "Votes:"
 msgstr "Głosy:"
 
-#: ../tmdb.py:617
+#: ../tmdb.py:675
 msgid "Year:"
 msgstr "Rok:"
 
-#: ../tmdb.py:441
-msgid "page "
-msgstr "Strona"
-
-#: ../tmdb.py:828
-#, python-brace-format
-msgid "{n} Episode"
-msgid_plural "{n} Episodes"
-msgstr[0] "{n} Odcinek"
-msgstr[1] "{n} Odcinki"
-msgstr[2] "{n} Odcinków"
-
-#: ../tmdb.py:828
-#, python-brace-format
-msgid "{n} Season"
-msgid_plural "{n} Seasons"
-msgstr[0] "{n} Sezon"
-msgstr[1] "{n} Sezony"
-msgstr[2] "{n} Sezonów"
-
-#: ../tmdb.py:1391
+#: ../tmdb.py:1415
 #, python-brace-format
 msgid "{n} episode"
 msgid_plural "{n} episodes"
