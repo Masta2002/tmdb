@@ -22,13 +22,19 @@ SEARCH_TITLE = _("TMDB search")
 LOG = "[TMDB]"
 
 LANGUAGES = [
+	("ar", "العربية"), ("bg", "Български"), ("cs", "Čeština"), ("da", "Dansk"),
 	("de", "Deutsch"), ("el", "Ελληνικά"), ("en", "English"), ("es", "Español"),
-	("fi", "Suomi"), ("fr", "Français"), ("it", "Italiano"), ("nl", "Nederlands"),
-	("pl", "Polski"), ("pt", "Português"), ("ru", "Русский"), ("tr", "Türkçe")
+	("fi", "Suomi"), ("fr", "Français"), ("hr", "Hrvatski"), ("hu", "Magyar"),
+	("it", "Italiano"), ("nl", "Nederlands"), ("no", "Norsk"), ("pl", "Polski"),
+	("pt", "Português"), ("ro", "Română"), ("ru", "Русский"), ("sk", "Slovenčina"),
+	("sq", "Shqip"), ("sr", "Srpski"), ("sv", "Svenska"), ("tr", "Türkçe"),
+	("uk", "Українська"), ("zh", "中文")
 ]
-REGIONS = ["AT", "BE", "CH", "DE", "ES", "FI", "FR", "GB", "GR", "IT", "NL", "PL", "PT", "RU", "TR", "US"]
-LANG_REGION = {"de": "DE", "it": "IT", "en": "GB", "fr": "FR", "es": "ES", "nl": "NL", "pl": "PL",
-	"fi": "FI", "ru": "RU", "pt": "PT", "tr": "TR", "el": "GR"}
+REGIONS = ["AL", "AT", "BE", "BG", "CH", "CN", "CZ", "DE", "DK", "ES", "FI", "FR", "GB", "GR", "HR", "HU",
+	"IT", "NL", "NO", "PL", "PT", "RO", "RS", "RU", "SE", "SK", "TR", "UA", "US"]
+LANG_REGION = {"bg": "BG", "cs": "CZ", "da": "DK", "de": "DE", "el": "GR", "en": "GB", "es": "ES", "fi": "FI",
+	"fr": "FR", "hr": "HR", "hu": "HU", "it": "IT", "nl": "NL", "no": "NO", "pl": "PL", "pt": "PT", "ro": "RO",
+	"ru": "RU", "sk": "SK", "sq": "AL", "sr": "RS", "sv": "SE", "tr": "TR", "uk": "UA", "zh": "CN"}
 
 
 def box_locale():
