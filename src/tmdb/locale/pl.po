@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 11:36+0000\n"
+"POT-Creation-Date: 2026-12-20 13:29+0100\n"
 "PO-Revision-Date: 2026-05-19 16:22+0100\n"
 "Last-Translator: endriu4321 <www.sat-4-all.com>\n"
 "Language-Team: endriu\n"
@@ -17,396 +17,546 @@ msgstr ""
 "X-Poedit-SourceCharset: UTF-8\n"
 "X-Poedit-SearchPath-0: C:/Users/michael/Desktop/Plugins/Plugin tmdb/tmdb\n"
 
-#: ../tmdb.py:681
+msgid "'intern' uses the built-in key. You can enter your own v3 API key or v4 read access token from themoviedb.org"
+msgstr ""
+
+msgid "< >: image   CH+/-: 9 images"
+msgstr ""
+
+msgid "Aired"
+msgstr ""
+
+msgid "Author"
+msgstr ""
+
 msgid "Author:"
 msgstr "Autor:"
 
-#: ../setup.xml
-msgid "Backdrop Resolution"
-msgstr "Rozdzielczość tła"
+msgid "Back 9 images"
+msgstr ""
 
-#: ../setup.xml
 msgid "Backdrop Resolution:"
 msgstr "Rozdzielczość tła:"
 
-#: ../tmdb.py:1045
 msgid "Backdrop saved!"
 msgstr "Tło zapisane!"
 
-#: ../tmdb.py:341
+msgid "Backdrops"
+msgstr ""
+
+msgid "Backdrops / posters / logos"
+msgstr ""
+
+msgid "Behind the scenes"
+msgstr ""
+
 msgid "Best rated movies"
 msgstr "Najlepiej oceniane filmy"
 
-#: ../tmdb.py:648 ../tmdb.py:655 ../tmdb.py:685
+msgid "Best rated series"
+msgstr ""
+
+msgid "Birthplace"
+msgstr ""
+
+msgid "Bloopers"
+msgstr ""
+
+msgid "Born"
+msgstr ""
+
+msgid "Budget"
+msgstr ""
+
+msgid "CH+/-  < >: page   MENU: setup"
+msgstr ""
+
+msgid "CH+/-: scroll text"
+msgstr ""
+
+msgid "Canceled"
+msgstr ""
+
 msgid "Cast"
 msgstr "Obsada"
 
-#: ../setup.xml
 msgid "Check SSL certificate"
 msgstr "Sprawdź certyfikat SSL"
 
-#: ../setup.xml
 msgid "Check SSL certificate:"
 msgstr "Sprawdź certyfikat SSL:"
 
-#: ../tmdb.py:297
 msgid "Choose a movie list"
 msgstr "Wybierz listę filmów"
 
-#: ../tmdb.py:1219 ../tmdb.py:1625
+msgid "Clip"
+msgstr ""
+
 msgid "Collapse"
 msgstr "Rozwiń"
 
-#: ../tmdb.py:677
+msgid "Collection"
+msgstr ""
+
 msgid "Countries:"
 msgstr "Kraj:"
 
-#: ../setup.xml
-msgid "Cover Resolution"
-msgstr "Rozdzielczość okładki"
+msgid "Country (age rating / streaming):"
+msgstr ""
 
-#: ../setup.xml
+msgid "Country used for the age rating, the local release date and the streaming providers"
+msgstr ""
+
 msgid "Cover Resolution:"
 msgstr "Rozdzielczość okładki:"
 
-#: ../setup.xml
 msgid "Cover and Backdrop Resolution"
 msgstr "Rozdzielczość okładki i tła"
 
-#: ../setup.xml
 msgid "Cover and Backdrop Resolution:"
 msgstr "Rozdzielczość okładki i tła:"
 
-#: ../tmdb.py:1027
 msgid "Cover saved!"
 msgstr "Okładka zapisana!"
 
-#: ../tmdb.py:336
+msgid "Created by:"
+msgstr ""
+
+msgid "Crew"
+msgstr ""
+
 msgid "Current movies in cinemas"
 msgstr "Aktualne filmy w kinach"
 
-#: ../tmdb.py:706
 msgid "Delete movie EIT file"
 msgstr "Usuń plik EIT filmu"
 
-#: ../tmdb.py:304 ../tmdb.py:1101 ../tmdb.py:1217
 msgid "Details"
 msgstr "Szczegóły"
 
-#: ../tmdb.py:1476
-msgid "Details down"
-msgstr "Szczegóły poniżej"
+msgid "Died"
+msgstr ""
 
-#: ../tmdb.py:1477
-msgid "Details up"
-msgstr "Szczegóły powyżej"
+msgid "Director"
+msgstr ""
 
-#: ../tmdb.py:679
 msgid "Director:"
 msgstr "Reżyser:"
 
-#: ../tmdb.py:1066
+msgid "Download and show the background image (disable on slow boxes)"
+msgstr ""
+
 msgid "EIT file deleted!"
 msgstr "Plik EIT został usunięty!"
 
-#: ../tmdb.py:296 ../tmdb.py:299 ../tmdb.py:305
 msgid "Edit search"
 msgstr "Edytuj wyszukiwanie"
 
-#: ../tmdb.py:287 ../tmdb.py:294 ../tmdb.py:303 ../tmdb.py:335 ../tmdb.py:649
-#: ../tmdb.py:654 ../tmdb.py:684 ../tmdb.py:1088 ../tmdb.py:1093
-#: ../tmdb.py:1100 ../tmdb.py:1292 ../tmdb.py:1297 ../tmdb.py:1303
-#: ../tmdb.py:1473 ../tmdb.py:1480 ../tmdb.py:1488 ../tmdb.py:1724
-#: ../tmdb.py:1731 ../tmdb.py:1736
+msgid "Ended"
+msgstr ""
+
+msgid "Episodes"
+msgstr ""
+
 msgid "Exit"
 msgstr "Wyjdź"
 
-#: ../tmdb.py:1219 ../tmdb.py:1489 ../tmdb.py:1625 ../tmdb.py:1627
 msgid "Expand"
 msgstr "Rozwiń"
 
-#: ../tmdb.py:1472 ../tmdb.py:1481
 msgid "Expand/collapse season"
 msgstr "Rozwiń/zwiń sezon"
 
-#: ../tmdb.py:1354
+msgid "Featurette"
+msgstr ""
+
 msgid "Female"
 msgstr "Kobieta"
 
-#: ../tmdb.py:657
-msgid "File operations"
-msgstr "Operacje na plikach"
+msgid "Filmography"
+msgstr ""
 
-#: ../tmdb.py:665
+msgid "Forward 9 images"
+msgstr ""
+
+msgid "Gender"
+msgstr ""
+
 msgid "Genre:"
 msgstr "Gatunek:"
 
-#: ../setup.xml
-msgid "Language"
-msgstr "Język"
+msgid "Guest stars"
+msgstr ""
 
-#: ../tmdb.py:313 ../setup.xml
+msgid "INFO: reviews   3: images   5: more"
+msgstr ""
+
+msgid "Images"
+msgstr ""
+
+msgid "In production"
+msgstr ""
+
+msgid "Include adult content"
+msgstr ""
+
+msgid "Include adult content in the search results"
+msgstr ""
+
+msgid "Info:"
+msgstr ""
+
+msgid "Interview"
+msgstr ""
+
+msgid "Keywords"
+msgstr ""
+
+msgid "Known acting credits"
+msgstr ""
+
+msgid "Known as: "
+msgstr ""
+
+msgid "Known for"
+msgstr ""
+
+msgid "Known for:"
+msgstr ""
+
+msgid "Language used for titles, descriptions and trailers"
+msgstr ""
+
 msgid "Language:"
 msgstr "Język:"
 
-#: ../tmdb.py:1304
-msgid "List"
-msgstr "Lista"
+msgid "Last episode"
+msgstr ""
 
-#: ../tmdb.py:1298
 msgid "List shows as search results"
 msgstr "Lista wyświetlana jako wyniki wyszukiwania"
 
-#: ../tmdb.py:302 ../tmdb.py:663 ../tmdb.py:737 ../tmdb.py:1099 ../tmdb.py:1120
-#: ../tmdb.py:1155 ../tmdb.py:1301 ../tmdb.py:1324 ../tmdb.py:1486
-#: ../tmdb.py:1509 ../tmdb.py:1525 ../tmdb.py:1734 ../tmdb.py:1749
+msgid "Lists"
+msgstr ""
+
+msgid "Loading trailer..."
+msgstr ""
+
 msgid "Loading..."
 msgstr "Ładuję ..."
 
-#: ../tmdb.py:307 ../tmdb.py:688 ../tmdb.py:1103
+msgid "Logos"
+msgstr ""
+
 msgid "MENU"
 msgstr "Menu"
 
-#: ../tmdb.py:1354
 msgid "Male"
 msgstr "Mężczyzna"
 
-#: ../tmdb.py:306 ../tmdb.py:687
 msgid "More"
 msgstr "Więcej"
 
-#: ../tmdb.py:419
 msgid "Movie"
 msgstr "Film"
 
-#: ../tmdb.py:1057
 msgid "Movie description saved!"
 msgstr "Opis filmu został zapisany!"
 
-#: ../tmdb.py:1452
+msgid "Network:"
+msgstr ""
+
+msgid "Next episode"
+msgstr ""
+
+msgid "Next image"
+msgstr ""
+
+msgid "Next list page / overview down"
+msgstr ""
+
+msgid "Next result page"
+msgstr ""
+
 #, fuzzy
 msgid "No acting credits found"
 msgstr "Znane role aktorskie"
 
-#: ../tmdb.py:92
 #, fuzzy
 msgid "No description available."
 msgstr "Opis filmu został zapisany!"
 
-#: ../tmdb.py:331 ../tmdb.py:467
+msgid "No images."
+msgstr ""
+
+msgid "No rating"
+msgstr ""
+
 #, python-format
 msgid "No results for %s"
 msgstr "Brak wyników dla: %s"
 
-#: ../tmdb.py:1185
 msgid "No results found"
 msgstr "Brak wyników"
 
-#: ../tmdb.py:393 ../tmdb.py:761 ../tmdb.py:1130 ../tmdb.py:1148
-#: ../tmdb.py:1187 ../tmdb.py:1339 ../tmdb.py:1439 ../tmdb.py:1517
-#: ../tmdb.py:1562 ../tmdb.py:1757 ../tmdb.py:1783
 msgid "No results found, or does not respond!"
 msgstr "Nie znaleziono wyników lub nie odpowiada!"
 
-#: ../tmdb.py:1781
-msgid "No reviews."
-msgstr "Brak recenzji."
+#, python-format
+msgid ""
+"No reviews for %s yet.\n"
+"\n"
+"TMDB reviews are written by its users, mostly in English."
+msgstr ""
 
-#: ../tmdb.py:1354
+msgid "No trailer available."
+msgstr ""
+
 msgid "Non-binary"
 msgstr "Niebinarny"
 
-#: ../tmdb.py:311
-msgid ""
-"Original\n"
-"Title:"
+msgid "Official"
 msgstr ""
-"Tytuł\n"
-"oryginalny:"
 
-#: ../tmdb.py:290
-msgid "Overview down or next list page"
-msgstr "Przegląd w dół lub następna strona listy"
+msgid "Open the details directly when the search finds only one result"
+msgstr ""
 
-#: ../tmdb.py:291
-msgid "Overview up or previous list page"
-msgstr "Przegląd w górę lub poprzednia strona listy"
+msgid "Opening credits"
+msgstr ""
 
-#: ../tmdb.py:293 ../tmdb.py:653 ../tmdb.py:1091 ../tmdb.py:1296
-#: ../tmdb.py:1478 ../tmdb.py:1729
+msgid "Original title:"
+msgstr ""
+
 msgid "Page down"
 msgstr "Strona w dół"
 
-#: ../tmdb.py:292 ../tmdb.py:652 ../tmdb.py:1092 ../tmdb.py:1295
-#: ../tmdb.py:1479 ../tmdb.py:1730
 msgid "Page up"
 msgstr "Strona w górę"
 
-#: ../tmdb.py:419
 msgid "Person"
 msgstr ""
 
-#: ../tmdb.py:338
+msgid "Pilot"
+msgstr ""
+
+msgid "Planned"
+msgstr ""
+
+msgid "Play"
+msgstr ""
+
 msgid "Popular movies"
 msgstr "Popularne Filmy"
 
-#: ../tmdb.py:315
+msgid "Popular series"
+msgstr ""
+
+msgid "Post production"
+msgstr ""
+
+msgid "Posters"
+msgstr ""
+
+msgid "Previous image"
+msgstr ""
+
+msgid "Previous list page / overview up"
+msgstr ""
+
+msgid "Previous result page"
+msgstr ""
+
+msgid "Promo"
+msgstr ""
+
+msgid "Published"
+msgstr ""
+
+msgid "Rating"
+msgstr ""
+
 msgid "Rating:"
 msgstr "Ocena:"
 
-#: ../tmdb.py:340
 msgid "Recommendations"
 msgstr "Zalecenia"
 
-#: ../tmdb.py:275 ../tmdb.py:465
+msgid "Release:"
+msgstr ""
+
+msgid "Rent/Buy"
+msgstr ""
+
+msgid "Resolution of the backdrop saved next to the recording"
+msgstr ""
+
+msgid "Resolution of the cover saved next to the recording"
+msgstr ""
+
 #, python-format
 msgid "Results for %s"
 msgstr "Wyniki dla: %s"
 
-#: ../tmdb.py:1727
-msgid "Review down"
-msgstr "Recenzja w dół"
+msgid "Returning series"
+msgstr ""
 
-#: ../tmdb.py:1728
-msgid "Review up"
-msgstr "Recenzja w górę"
+msgid "Revenue"
+msgstr ""
 
-#: ../tmdb.py:659
 msgid "Reviews"
 msgstr "Recenzje"
 
-#: ../tmdb.py:673
+msgid "Rumored"
+msgstr ""
+
 msgid "Runtime:"
 msgstr "Czas:"
 
-#: ../tmdb.py:708
+msgid "Save description + cover + backdrop"
+msgstr ""
+
 msgid "Save movie backdrop"
 msgstr "Zapisz tło filmu"
 
-#: ../tmdb.py:707
 msgid "Save movie cover"
 msgstr "Zapisz okładkę filmu"
 
-#: ../tmdb.py:705
 msgid "Save movie description"
 msgstr "Zapisz opis filmu"
 
-#: ../tmdb.py:362
 #, python-format
 msgid "Search for %s ..."
 msgstr "Wyszukaj %s ..."
 
-#: ../tmdb.py:613
 msgid "Search for Movie:"
 msgstr "Szukaj Filmu:"
 
-#: ../tmdb.py:656 ../tmdb.py:686
+msgid "Season"
+msgstr ""
+
 msgid "Seasons"
 msgstr "Sezony"
 
-#: ../tmdb.py:968
-msgid "Select Video"
-msgstr "Wybierz wideo"
+msgid "Seasons:"
+msgstr ""
 
-#: ../tmdb.py:289 ../tmdb.py:651 ../tmdb.py:1089 ../tmdb.py:1294
-#: ../tmdb.py:1475 ../tmdb.py:1726
+msgid "Select a movie or series first"
+msgstr ""
+
 msgid "Selection down"
 msgstr "Wybór w dół"
 
-#: ../tmdb.py:288 ../tmdb.py:650 ../tmdb.py:1090 ../tmdb.py:1293
-#: ../tmdb.py:1474 ../tmdb.py:1725
 msgid "Selection up"
 msgstr "Wybór w górę"
 
-#: ../tmdb.py:419
 msgid "Series"
 msgstr "Seria"
 
-#: ../plugin.py:91
+msgid "Series airing today"
+msgstr ""
+
+msgid "Series on the air"
+msgstr ""
+
 msgid "Settings for The Movie Database."
 msgstr "Ustawienia TMDB."
 
-#: ../tmdb.py:298 ../tmdb.py:658 ../tmdb.py:1095 ../tmdb.py:1096
-#: ../tmdb.py:1102 ../tmdb.py:1482 ../tmdb.py:1483 ../tmdb.py:1490
 msgid "Setup"
 msgstr "Ustawienia"
 
-#: ../tmdb.py:660
 msgid "Show Trailer"
 msgstr "Pokaż trailer"
 
-#: ../tmdb.py:286 ../tmdb.py:295 ../tmdb.py:1087 ../tmdb.py:1094
+msgid "Show backdrop images"
+msgstr ""
+
+msgid "Show cast photos"
+msgstr ""
+
 msgid "Show details"
 msgstr "Pokaż szczegóły"
 
-#: ../setup.xml
 msgid "Show details if single result"
 msgstr "Pokaż szczegóły, jeśli wynik jest pojedynczy"
 
-#: ../tmdb.py:70 ../plugin.py:23
-msgid "Show movie details from TMDB"
-msgstr "Pokaż szczegóły filmu z TMDB"
+msgid "Show the photos of the main actors in the details screen"
+msgstr ""
 
-#: ../tmdb.py:339
+msgid "Similar"
+msgstr ""
+
 msgid "Similar movies"
 msgstr "Podobne filmy"
 
-#: ../tmdb.py:683
+msgid "Spoken languages"
+msgstr ""
+
+msgid "Stop the running movie first."
+msgstr ""
+
+msgid "Streaming:"
+msgstr ""
+
 msgid "Studio:"
 msgstr "Studio:"
 
-#: ../setup.xml
-msgid "TMDB API Key"
-msgstr "TMDB Klucz API"
-
-#: ../setup.xml
 msgid "TMDB API Key:"
 msgstr "TMDB Klucz API:"
 
-#: ../setup.xml
 msgid "TMDB Settings"
 msgstr "TMDB Ustawienia"
 
-#: ../plugin.py:88 ../plugin.py:89 ../plugin.py:90
 msgid "TMDB search"
 msgstr "Szukaj w TMDB"
 
-#: ../plugin.py:91
 msgid "TMDB settings"
 msgstr "TMDB ustawienia"
 
-#: ../tmdb.py:275 ../tmdb.py:302 ../tmdb.py:331 ../tmdb.py:362 ../tmdb.py:393
-#: ../tmdb.py:465 ../tmdb.py:467 ../tmdb.py:663 ../tmdb.py:737 ../tmdb.py:761
-#: ../tmdb.py:1099 ../tmdb.py:1120 ../tmdb.py:1130 ../tmdb.py:1148
-#: ../tmdb.py:1155 ../tmdb.py:1185 ../tmdb.py:1187 ../tmdb.py:1301
-#: ../tmdb.py:1324 ../tmdb.py:1339 ../tmdb.py:1439 ../tmdb.py:1452
-#: ../tmdb.py:1486 ../tmdb.py:1509 ../tmdb.py:1517 ../tmdb.py:1525
-#: ../tmdb.py:1562 ../tmdb.py:1734 ../tmdb.py:1749 ../tmdb.py:1757
-#: ../tmdb.py:1783
-msgid "TMDB: "
-msgstr "TMDB: "
+#, python-format
+msgid ""
+"TMDB: missing dependency (%s).\n"
+"Install it with:\n"
+"opkg update && opkg install python3-requests python3-pillow"
+msgstr ""
 
-#: ../plugin.py:90
+msgid "Teaser"
+msgstr ""
+
 msgid "The Movie Database gives detailed information about the selected program or movie."
 msgstr "Baza danych filmów zawiera szczegółowe informacje o wybranym programie lub filmie."
 
-#: ../tmdb.py:337
+msgid "The Movie Database: search, trending, cinema, series"
+msgstr ""
+
+msgid ""
+"To play trailers install yt-dlp:\n"
+"opkg install python3-yt-dlp"
+msgstr ""
+
+msgid "Trailer"
+msgstr ""
+
+msgid "Trailer could not be played."
+msgstr ""
+
+msgid "Trailer: install yt-dlp"
+msgstr ""
+
+msgid "Trailers"
+msgstr ""
+
+msgid "Trending today"
+msgstr ""
+
 msgid "Upcoming movies"
 msgstr "Nadchodzące filmy"
 
-#: ../tmdb.py:849
-msgid "Various"
-msgstr "Różne"
+msgid "Vignette"
+msgstr ""
 
-#: ../tmdb.py:670
-msgid "Votes:"
-msgstr "Głosy:"
+msgid "page "
+msgstr ""
 
-#: ../tmdb.py:675
-msgid "Year:"
-msgstr "Rok:"
-
-#: ../tmdb.py:1415
 #, python-brace-format
 msgid "{n} episode"
 msgid_plural "{n} episodes"

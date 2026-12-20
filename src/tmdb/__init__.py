@@ -7,7 +7,7 @@ PluginLanguageDomain = "tmdb"
 PluginLanguagePath = "Extensions/tmdb/locale"
 
 
-def localeInit():
+def locale_init():
 	gettext.bindtextdomain(PluginLanguageDomain, resolveFilename(SCOPE_PLUGINS, PluginLanguagePath))
 
 
@@ -27,7 +27,7 @@ def ngettext(singular, plural, n):
 	return t
 
 
-localeInit()
-language.addCallback(localeInit)
+locale_init()
+language.addCallback(locale_init)
 
-__version__ = "1.0.6"
+__version__ = "1.1.0"

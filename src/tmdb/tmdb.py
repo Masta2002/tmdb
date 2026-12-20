@@ -11,10 +11,16 @@
 #######################################################################
 
 from base64 import b64decode
-from os import mkdir, remove
-from os.path import basename, exists, isdir
-from re import search, sub, I, S
-from time import localtime, strptime
+from importlib.util import find_spec
+from inspect import signature
+import json
+from os import fdopen, makedirs, remove, replace
+from os.path import basename, dirname, exists, isdir
+from re import sub
+from tempfile import mkstemp
+from time import localtime
+import shutil
+import subprocess
 
 from Components.ActionMap import HelpableActionMap
 from Components.Label import Label
@@ -26,58 +32,54 @@ from Components.Sources.StaticText import StaticText
 
 from Screens.ChoiceBox import ChoiceBox
 from Screens.HelpMenu import HelpableScreen
+from Screens.InfoBar import MoviePlayer
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Screens.Setup import Setup
 from Screens.VirtualKeyBoard import VirtualKeyBoard
-from Tools.BoundFunction import boundFunction
 
-from enigma import eServiceReference, eListboxPythonMultiContent, ePicLoad, eTimer, gFont, RT_HALIGN_LEFT, RT_VALIGN_CENTER
+from enigma import eServiceReference, eListboxPythonMultiContent, ePicLoad, eSize, eTimer, gFont, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER
 
-from skin import parameters
-import shutil
-from requests import get, exceptions, Session
-from PIL import Image
-
-from twisted.internet.reactor import callInThread
-
+from requests import get, Session
 import tmdbsimple as tmdb
-from .__init__ import _, ngettext
-from .skins import tmdbListParams, tmdbScreenSkin, tmdbScreenMovieSkin, tmdbScreenPeopleSkin, tmdbScreenPersonSkin, tmdbScreenSeasonSkin, tmdbScreenReviewsSkin
+from twisted.internet import reactor
 
-from Components.SystemInfo import BoxInfo
+from .__init__ import _, ngettext, __version__
+from .skins import get_skin, item_height, list_fonts, px
+from . import tmdbdata as td
+from .tmdbdata import clean_text, clean_end, extract_year
 
-TrailerSupport = False
-YoutubeDL = None
-YoutubeDLP = None
+try:
+	from PIL import Image
+except ImportError:
+	Image = None
 
-distro = BoxInfo.getItem("distro").lower()
-if distro in ("openatv",):
-	try:
-		from youtube_dl import YoutubeDL
-		TrailerSupport = True
-	except ImportError:
-		YoutubeDL = None
-
-	try:
-		from yt_dlp import YoutubeDL as YoutubeDLP
-		TrailerSupport = True
-	except ImportError:
-		YoutubeDLP = None
-
-
-pname = "TMDB"
-pdesc = _("Show movie details from TMDB")
-pversion = "1.0.6"
-pdate = "20261220"
-
-tmdb.REQUESTS_SESSION = Session()
+SESSION = Session()
+tmdb.REQUESTS_SESSION = SESSION
 tmdb.REQUESTS_TIMEOUT = (5, 30)
+# v4 read access tokens need tmdbsimple >= 2.9.8
+BEARER_SUPPORT = hasattr(tmdb, "USE_BEARER_AUTH")
+INTERNAL_KEY = b64decode('ZDQyZTZiODIwYTE1NDFjYzY5Y2U3ODk2NzFmZWJhMzk=').decode()
 
-noCover = "/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/no_cover.png"
-noCoverP = "/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/no_cover_p.png"
-tempDir = "/tmp/tmdb/"
+PLUGIN_DIR = "/usr/lib/enigma2/python/Plugins/Extensions/tmdb/"
+PIC_DIR = f"{PLUGIN_DIR}pic/"
+NO_COVER = f"{PIC_DIR}no_cover.png"
+NO_COVER_P = f"{PIC_DIR}no_cover_p.png"
+TEMP_DIR = "/tmp/tmdb/"
+# yt-dlp command line (fallback after the player API): one single (audio+video) http
+# stream up to 1080p, yt-dlp's default clients. They need the JavaScript challenge:
+# the first JS runtime found is used (slow on receivers).
+YT_DLP_ARGS = ("-m", "yt_dlp", "--ignore-config", "--no-cache-dir", "--no-playlist",
+	"--socket-timeout", "15", "-f", "b[height<=1080][protocol^=http]/b[height<=1080]/b/best", "-j")
+YT_DLP_TIMEOUT = 150
+JS_RUNTIMES = (("deno", "deno"), ("node", "node"), ("bun", "bun"), ("quickjs", "qjs"))
+MOVIE = "movie"
+TV = "tv"
+PERSON = "person"
+CAST_SLOTS = 7
+THUMB_SLOTS = 9
 
+# list modes
 DEFAULT = 0
 CURRENT_MOVIES = 1
 UPCOMING_MOVIES = 2
@@ -85,1763 +87,1827 @@ POPULAR_MOVIES = 3
 SIMILAR_MOVIES = 4
 RECOMENDED_MOVIES = 5
 BEST_RATED_MOVIES = 6
+TRENDING = 7
+TV_POPULAR = 8
+TV_TOP_RATED = 9
+TV_ON_THE_AIR = 10
+TV_AIRING_TODAY = 11
+TV_LISTS = (TV_POPULAR, TV_TOP_RATED, TV_ON_THE_AIR, TV_AIRING_TODAY)
+RELATED_LISTS = (SIMILAR_MOVIES, RECOMENDED_MOVIES)
 
-colorNormal = "\\c00ffffff"
-colorHighlight = "\\c00fff000"
+COLOR_NORMAL = "\\c00f2f2f2"
+COLOR_HIGHLIGHT = "\\c00ffc107"
+COLOR_DIM = 0xa8b0b8
+COLOR_DIM_SELECTED = 0x303030
 
-NO_DESCRIPTION = _("No description available.")
+# translated texts used in more than one place
+T_PREFIX = "TMDB: "
+T_EXIT = _("Exit")
+T_SETUP = _("Setup")
+T_UP = _("Selection up")
+T_DOWN = _("Selection down")
+T_PAGE_UP = _("Page up")
+T_PAGE_DOWN = _("Page down")
+T_DETAILS = _("Show details")
+T_LOADING = _("Loading...")
+T_NO_RESULTS = _("No results found")
+T_FAIL = _("No results found, or does not respond!")
+T_NO_DESCRIPTION = _("No description available.")
+T_EDIT = _("Edit search")
+T_TRAILERS = _("Trailers")
+T_IMAGES = _("Images")
+T_REVIEWS = _("Reviews")
+T_CAST = _("Cast")
+T_CREW = _("Crew")
+T_SEASONS = _("Seasons")
+T_RECOMMENDATIONS = _("Recommendations")
+T_COLLECTION = _("Collection")
+T_SCROLL = _("CH+/-: scroll text")
+T_EXPAND = _("Expand")
+T_COLLAPSE = _("Collapse")
+T_PLAY = _("Show Trailer")
+T_RATING = _("Rating:")
+T_NEXT_IMAGE = _("Next image")
+T_PREV_IMAGE = _("Previous image")
+T_KINDS = _("Backdrops / posters / logos")
+T_FILMOGRAPHY = _("List shows as search results")
+T_EXPAND_SEASON = _("Expand/collapse season")
+
+# fixed values of the TMDB API (status of a movie / series): shown translated, unknown ones as they come
+STATUS_TEXT = {
+	"Rumored": _("Rumored"), "Planned": _("Planned"), "In Production": _("In production"),
+	"Post Production": _("Post production"), "Returning Series": _("Returning series"),
+	"Ended": _("Ended"), "Canceled": _("Canceled"), "Pilot": _("Pilot"),
+}
+# video types of TMDB and IMDb
+VIDEO_KIND_TEXT = {
+	"Trailer": _("Trailer"), "Teaser": _("Teaser"), "Clip": _("Clip"), "Featurette": _("Featurette"),
+	"Behind the Scenes": _("Behind the scenes"), "Bloopers": _("Bloopers"), "Opening Credits": _("Opening credits"),
+	"Promo": _("Promo"), "Interview": _("Interview"), "Vignette": _("Vignette"),
+}
 
 
-def cleanText(text):
-	cutlist = ['x264', '720p', '1080p', '1080i', 'PAL', 'GERMAN', 'ENGLiSH', 'WS',
-				'DVDRiP', 'UNRATED', 'RETAIL', 'Web-DL', 'DL', 'LD', 'MiC', 'MD', 'DVDR',
-				'BDRiP', 'BLURAY', 'DTS', 'UNCUT', 'ANiME', 'AC3MD', 'AC3', 'AC3D', 'TS',
-				'DVDSCR', 'COMPLETE', 'INTERNAL', 'DTSD', 'XViD', 'DIVX', 'DUBBED',
-				'LINE.DUBBED', 'DD51', 'DVDR9', 'DVDR5', 'h264', 'AVC', 'WEBHDTVRiP',
-				'WEBHDRiP', 'WEBRiP', 'WEBHDTV', 'WebHD', 'HDTVRiP', 'HDRiP', 'HDTV',
-				'ITUNESHD', 'REPACK', 'SYNC']
-	text = cleanEnd(text)
-
-	for word in cutlist:
-		text = sub(r'[-_.+]' + word + r'[-_.+]', '+', text, flags=I)
-	text = text.replace('.', ' ').replace('-', ' ').replace('_', ' ').replace('+', '')\
-			.replace(" Director's Cut", "").replace(" director's cut", "")\
-			.replace("[Uncut]", "").replace("Uncut", "").replace("Elokuva: ", "")\
-			.replace("Uusi Kino: ", "").replace("Kino Klassikko: ", "")\
-			.replace("Kino Suomi: ", "").replace("Kino: ", "")
-
-	text_split = text.split()
-	if text_split and text_split[0].lower() in ("new:", "live:", "movie:"):
-		text_split.pop(0)  # remove annoying prefixes
-	text = " ".join(text_split)
-
-	if search(r'S\d+E\d+', text, flags=I):
-		text = sub(r'S\d+E\d+.*\w+', '', text, flags=S | I)
-	text = sub(r'\(\d+\)$', '', text).rstrip()  # remove episode number from series, like "series name (234)"
-
-	return text
+def video_kind(video):
+	return VIDEO_KIND_TEXT.get(video["kind"], video["kind"])
 
 
-def cleanEnd(text):
-	text = text.replace('.wmv', '').replace('.flv', '').replace('.ts', '')\
-			.replace('.m2ts', '').replace('.mkv', '').replace('.avi', '')\
-			.replace('.mpeg', '').replace('.mpg', '').replace('.iso', '')\
-			.replace('.mp4', '')
-	return text
+def status(text):
+	return f"{T_PREFIX}{text}"
 
 
-def highlightText(s):
-	return colorHighlight + str(s) + colorNormal
+def labels():
+	"""Translated strings for tmdbdata."""
+	return {
+		"seasons": T_SEASONS, "episodes": _("Episodes"), "season": _("Season"),
+		"next_episode": _("Next episode"), "last_episode": _("Last episode"),
+		"budget": _("Budget"), "revenue": _("Revenue"), "rent_buy": _("Rent/Buy"),
+		"aired": _("Aired"), "rating": _("Rating"), "director": _("Director"),
+		"author": _("Author"), "guests": _("Guest stars"), "born": _("Born"),
+		"birthplace": _("Birthplace"), "died": _("Died"), "known_for": _("Known for"),
+	}
 
 
-def threadDownloadPage(link, file, success, fail=None):
-	url = link.encode('ascii', 'xmlcharrefreplace').decode().replace(' ', '%20').replace('\n', '')
+def media_labels():
+	return {MOVIE: _("Movie"), TV: _("Series"), PERSON: _("Person")}
+
+
+def episodes_text(count):
+	return ngettext("{n} episode", "{n} episodes", count).format(n=count)
+
+
+def highlight(text):
+	return f"{COLOR_HIGHLIGHT}{text}{COLOR_NORMAL}"
+
+
+def section(title, body):
+	return f"{highlight(title)}\n{body}" if body else ""
+
+
+def today():
+	now = localtime()
+	return now.tm_year, now.tm_mon, now.tm_mday
+
+
+def apply_settings(*_args):
+	key = config.plugins.tmdb.apiKey.value.strip()
+	if not key or key == "intern":
+		key = INTERNAL_KEY
+	tmdb.API_KEY = key
+	tmdb.USE_BEARER_AUTH = len(key) > 40  # v4 read access token
+	if tmdb.USE_BEARER_AUTH and not BEARER_SUPPORT:
+		print("[TMDB] a v4 read access token needs tmdbsimple 2.9.8 or newer, use the v3 API key")
+	SESSION.verify = config.plugins.tmdb.cert.value
+
+
+def lang():
+	return config.plugins.tmdb.lang.value
+
+
+def region():
+	return config.plugins.tmdb.region.value
+
+
+def video_languages():
+	return f"{lang()},en,null"
+
+
+def media_api(media, item_id):
+	"""tmdbsimple object of a movie or a series."""
+	return tmdb.TV(item_id) if media == TV else tmdb.Movies(item_id)
+
+
+def tv_credits(item_id, language):
+	"""Credits of all seasons, else the last season's."""
+	api = tmdb.TV(item_id)
 	try:
-		response = get(url, timeout=(3.05, 6), verify=config.plugins.tmdb.cert.value)
+		if hasattr(api, "aggregate_credits"):
+			return api.aggregate_credits(language=language)
+		# tmdbsimple < 2.9.8: as part of the details
+		data = api.info(language=language, append_to_response="aggregate_credits").get("aggregate_credits")
+		if data:
+			return data
+	except Exception as err:  # older API proxies: plain credits
+		print(f"[TMDB] aggregate_credits failed, using credits: {err}")
+	return tmdb.TV(item_id).credits(language=language)
+
+
+def english_info(media, item_id, season=None, episode=None):
+	"""English details of a movie, series, season or episode (overview fallback)."""
+	if episode is not None:
+		api = tmdb.TV_Episodes(item_id, season, episode)
+	elif season is not None:
+		api = tmdb.TV_Seasons(item_id, season)
+	else:
+		api = media_api(media, item_id)
+	return api.info(language="en")
+
+
+def run_async(func, callback, *args, **kwargs):
+	"""Run func in a worker thread, deliver (result, error) on the main thread."""
+	def worker():
+		try:
+			result, error = func(*args, **kwargs), None
+		except Exception as err:  # any network / API error is reported to the screen
+			result, error = None, err
+			print(f"[TMDB] async error in {getattr(func, '__name__', func)}: {err}")
+		reactor.callFromThread(callback, result, error)
+	reactor.callInThread(worker)
+
+
+def download_file(urls, file_name):
+	"""Download the first working url of urls (str or list) to file_name."""
+	last_error = None
+	for url in [urls] if isinstance(urls, str) else urls:
+		try:
+			response = get(url.replace(' ', '%20'), timeout=(3.05, 10), verify=config.plugins.tmdb.cert.value)
+			response.raise_for_status()
+		except Exception as err:  # try the next url
+			last_error = err
+			continue
+		# own temp file per download: two screens may load the same picture at the same time
+		handle, part = mkstemp(dir=dirname(file_name) or ".", suffix=".part")
+		with fdopen(handle, "wb") as out:
+			out.write(response.content)
+		replace(part, file_name)
+		return file_name
+	raise last_error or IOError("no url")
+
+
+def python_binary():
+	for name in ("python3", "python"):
+		path = shutil.which(name)
+		if path:
+			return path
+	return None
+
+
+def trailer_support():
+	"""yt-dlp installed? Checked without importing it."""
+	return bool(python_binary()) and find_spec("yt_dlp") is not None
+
+
+TRAILER_SUPPORT = trailer_support()
+
+
+def js_runtime_args():
+	for runtime, binary in JS_RUNTIMES:
+		path = shutil.which(binary)
+		if path:
+			return ["--js-runtimes", f"{runtime}:{path}"]
+	return []
+
+
+def youtube_android(url):
+	"""-> {"url", "user_agent"} from the YouTube player API as the Android app: no yt-dlp, no JavaScript."""
+	body, headers = td.youtube_player_request(url.rsplit("v=", 1)[-1], lang())
+	response = SESSION.post(td.YOUTUBE_PLAYER_API, data=json.dumps(body), headers=headers, timeout=(5, 15))
+	response.raise_for_status()
+	stream, reason = td.youtube_stream(response.json())
+	if not stream:
+		raise RuntimeError(reason)
+	return {"url": stream, "user_agent": ""}
+
+
+def run_yt_dlp(url):
+	"""-> {"url", "user_agent"} of yt-dlp's stream. yt-dlp runs in its own process: it can
+	use a lot of CPU and memory and must not block or bloat enigma2."""
+	command = [python_binary(), *YT_DLP_ARGS, *js_runtime_args()]
+	if shutil.which("nice"):  # below enigma2's priority
+		command = ["nice", "-n", "10", *command]
+	try:
+		result = subprocess.run([*command, "--", url], capture_output=True, text=True, timeout=YT_DLP_TIMEOUT, check=False)
+	except subprocess.TimeoutExpired:
+		raise RuntimeError("yt-dlp timeout") from None
+	lines = [line for line in result.stdout.splitlines() if line.startswith("{")]
+	found = td.single_stream(json.loads(lines[-1])) if result.returncode == 0 and lines else None
+	if not found:
+		error = (result.stderr.strip().splitlines() or ["no playable format"])[-1]
+		raise RuntimeError(error.replace("ERROR: ", ""))
+	return found
+
+
+def stream_ok(stream):
+	"""Does the server deliver the stream? googlevideo refuses some urls (403) that look valid."""
+	headers = {"Range": "bytes=0-1023"}
+	if stream["user_agent"]:
+		headers["User-Agent"] = stream["user_agent"]
+	try:
+		with SESSION.get(stream["url"], headers=headers, timeout=(5, 10), stream=True) as response:
+			return response.status_code in (200, 206)
+	except OSError as err:  # also the requests errors
+		print(f"[TMDB] stream check: {err}")
+		return False
+
+
+def resolve_trailer(url):
+	"""Stream url of a YouTube video, each stream checked before the player gets it: the player
+	API as the Android app first (fast), then yt-dlp (JavaScript challenge, slow on receivers)."""
+	attempts = [("android app", youtube_android)]
+	if TRAILER_SUPPORT:
+		attempts.append(("yt-dlp", run_yt_dlp))
+	error = "no playable stream"
+	for name, attempt in attempts:
+		try:
+			stream = attempt(url)
+		except (RuntimeError, ValueError, OSError) as err:  # try the next way
+			error = str(err)
+			print(f"[TMDB] trailer {name}: {error}")
+			continue
+		if stream_ok(stream):
+			print(f"[TMDB] trailer {name}: ok")
+			return player_url(stream)
+		error = _("YouTube refused the stream.")
+		print(f"[TMDB] trailer {name}: stream refused")
+	raise RuntimeError(error)
+
+
+def imdb_stream(url):
+	"""IMDb video url to play: the best variant of an HLS master playlist, else the url itself."""
+	if ".m3u8" not in url:
+		return url
+	try:
+		response = SESSION.get(url, timeout=(4, 10))
 		response.raise_for_status()
-		with open(file, "wb") as f:
-			f.write(response.content)
-		success(file, link)
-	except exceptions.RequestException as error:
-		if fail is not None:
-			fail(error, link)
+		return td.best_hls_variant(response.text, url) or url
+	except (ValueError, OSError) as err:  # play the master playlist
+		print(f"[TMDB] IMDb playlist failed: {err}")
+		return url
 
 
-class CoverHelper():
-	def __init__(self, backdrop=False, fskLogo=False):
-		self['cover'] = Pixmap()
-		self.picloadCover = ePicLoad()
-		self.picloadCover.PictureData.get().append(self.showCoverCallback)
-		if backdrop:
-			self['backdrop'] = Pixmap()
-			self.picloadBackdrop = ePicLoad()
-			self.picloadBackdrop.PictureData.get().append(self.showBackdropCallback)
-
-		if fskLogo:
-			self['fsklogo'] = Pixmap()
-			self.picloadFsk = ePicLoad()
-			self.picloadFsk.PictureData.get().append(self.showFskCallback)
-
-		self.delayTimer = eTimer()
-
-	def imageURL(self, path):
-		return f"https://image.tmdb.org/t/p/{config.plugins.tmdb.themoviedb_coversize.value}/{path}"
-
-	def avatarURL(self, path):
-		size = [90, 180, 300, 300][config.plugins.tmdb.themoviedb_coversize.index]
-		return f"https://image.tmdb.org/t/p/w{size}_and_h{size}_face/{path}"
-
-	def delayDownload(self, url, fileName, onData, onError):
-		self.delayTimer.stop()
-		if self.delayTimer.callback:
-			del self.delayTimer.callback[0]
-		self.delayTimer.callback.append(boundFunction(callInThread, threadDownloadPage, url, fileName, onData, onError))
-		self.delayTimer.start(500, True)
-
-	def decodeCover(self, coverName):
-		size = self['cover'].instance.size()
-		self.picloadCover.setPara((size.width(), size.height(), 1, 1, False, 1, ""))
-		self.picloadCover.startDecode(coverName)
-
-	def decodeBackdrop(self, coverName):
-		size = self['backdrop'].instance.size()
-		self.picloadBackdrop.setPara((size.width(), size.height(), 0, 0, False, 1, ""))
-		self.picloadBackdrop.startDecode(coverName)
-
-	def decodeFsk(self, coverName):
-		size = self['fsklogo'].instance.size()
-		self.picloadFsk.setPara((size.width(), size.height(), 1, 1, False, 1, ""))
-		self.picloadFsk.startDecode(coverName)
-
-	def showCoverCallback(self, picInfo=None):
-		ptr = self.picloadCover.getData()
-		if ptr is not None:
-			self["cover"].instance.setPixmap(ptr.__deref__())
-			self["cover"].show()
-
-	def showBackdropCallback(self, picInfo=None):
-		ptr = self.picloadBackdrop.getData()
-		if ptr is not None:
-			self["backdrop"].instance.setPixmap(ptr.__deref__())
-			self["backdrop"].show()
-
-	def showFskCallback(self, picInfo=None):
-		ptr = self.picloadFsk.getData()
-		if ptr is not None:
-			self["fsklogo"].instance.setPixmap(ptr.__deref__())
-			self["fsklogo"].show()
-
-	def backdropName(self):
-		return f"{tempDir}{self.media}-{self.id}-backdrop.jpg"
-
-	def showBackdrop(self):
-		backdrop_saved = self.backdropName()
-		if exists(backdrop_saved):
-			self.decodeBackdrop(backdrop_saved)
+IMDB_HEADERS = {
+	"content-type": "application/json",
+	"referer": "https://www.imdb.com/",
+	"x-imdb-client-name": "imdb-web-next",
+	"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+}
 
 
-class createList(MenuList):
-	def __init__(self):
+def imdb_videos(imdb_id):
+	"""Trailers hosted by IMDb: direct HLS/MP4 urls that servicemp3 plays without yt-dlp."""
+	if not imdb_id or not str(imdb_id).startswith("tt"):
+		return []
+	for query in td.imdb_video_queries(imdb_id):
+		try:
+			response = SESSION.post(td.IMDB_GRAPHQL, data=json.dumps({"query": query}), headers=IMDB_HEADERS, timeout=(4, 10))
+			answer = response.json()
+		except (ValueError, OSError) as err:  # network / json error: the other queries would fail the same way
+			print(f"[TMDB] IMDb videos query failed: {err}")
+			return []
+		videos = td.parse_imdb_videos(answer.get("data") or {})
+		if videos or not answer.get("errors"):  # the next query only when IMDb rejected this one
+			return videos
+		print(f"[TMDB] IMDb rejected the videos query: {str(answer['errors'])[:200]}")
+	return []
+
+
+def all_videos(media, item_id, imdb_id, language):
+	"""IMDb videos first (they play directly), then TMDB's YouTube videos."""
+	api = media_api(media, item_id)
+	data = api.videos(language=language, include_video_language=video_languages())
+	if not imdb_id:
+		imdb_id = api.external_ids().get("imdb_id")
+	return imdb_videos(imdb_id) + td.parse_videos(data.get(td.K_RESULTS, []))
+
+
+def video_thumbs(video):
+	return [video["thumb"]] if video.get("thumb") else td.youtube_thumbs(video["key"])
+
+
+def video_thumb_file(video):
+	return f"{TEMP_DIR}video-{video.get('source', 'yt')}-{basename(str(video['key'])) or 'x'}.jpg"
+
+
+class TmdbPlayer(MoviePlayer):
+	"""MoviePlayer that returns to the plugin at the end of the video, without questions."""
+
+	def __init__(self, session, service):
+		if "fromMovieSelection" in signature(MoviePlayer.__init__).parameters:
+			# not from the movie list: keep its playlist and "last movie played"
+			MoviePlayer.__init__(self, session, service, fromMovieSelection=False)
+		else:
+			MoviePlayer.__init__(self, session, service)
+		self.skinName = ["MoviePlayer"]  # noqa: N815 - enigma2 attribute
+
+	def close_player(self, *_args):
+		self.close()
+
+	def leave_on_exit(self):
+		"""EXIT hides the infobar first, then returns to the plugin."""
+		if self.shown:
+			self.hide()
+		else:
+			self.close()
+
+	def eof(self, playing):
+		# like MoviePlayer: only when the player is the active screen (no dialog on top)
+		if self.execing and playing:
+			self.close()
+
+	def ignore(self):
+		"""No movie list from inside the plugin."""
+
+	leavePlayer = close_player  # noqa: N815 - enigma2 hook names
+	leavePlayerOnExit = leave_on_exit  # noqa: N815
+	doEofInternal = eof  # noqa: N815
+	showMovies = ignore  # noqa: N815
+
+
+def player_url(stream):
+	"""servicemp3 reads extra http headers after '#': the stream is signed for the
+	yt-dlp player client and is refused (403) with the default HbbTV User-Agent."""
+	agent = (stream.get("user_agent") or "").replace("&", " ").replace("#", " ")
+	return f"{stream['url']}#User-Agent={agent}" if agent else stream["url"]
+
+
+class TmdbList(MenuList):
+	"""One or two line list: entry = (text, key[, right_text[, second_line]])."""
+
+	def __init__(self, two_lines=False):
 		MenuList.__init__(self, [], content=eListboxPythonMultiContent)
-		font = parameters.get("TMDbListFont", ('Regular', tmdbListParams[0]))
-		if len(font) == 2:
-			font += (tmdbListParams[1],)
-		font, size, self.itemHeight = font
-		self.l.setFont(0, gFont(font, size))
-		self.l.setItemHeight(self.itemHeight)
-		self.l.setBuildFunc(self.buildList)
+		self.item_height = item_height(two_lines)
+		font, font_small = list_fonts()
+		self.l.setFont(0, gFont("Regular", font))
+		self.l.setFont(1, gFont("Regular", font_small))
+		self.l.setItemHeight(self.item_height)
+		self.l.setBuildFunc(self.build_entry)
 
-	def applySkin(self, desktop, screen):
-		for attrib, value in self.skinAttributes:
-			if attrib == "itemHeight":
-				self.itemHeight = int(value)
-				break
-		return MenuList.applySkin(self, desktop, screen)
+	def applySkin(self, desktop, parent):  # noqa: N802 - enigma2 GUIComponent API
+		ret = MenuList.applySkin(self, desktop, parent)
+		# show whole rows only: cut the list height down to a multiple of the item height
+		size = self.instance.size()
+		rows = max(1, size.height() // self.item_height)
+		if rows * self.item_height != size.height():
+			self.instance.resize(eSize(size.width(), rows * self.item_height))
+		return ret
 
-	def buildList(self, entry):
+	def build_entry(self, *entry):
+		entry = entry[0] if len(entry) == 1 and isinstance(entry[0], tuple) else entry
+		width = self.instance.size().width() if self.instance else 1920
+		right = entry[2] if len(entry) > 2 else ""
+		second = entry[3] if len(entry) > 3 else ""
+		# the scrollbar takes its width from the item area: keep the right column clear of it
+		width -= px(30)
+		right_w = px(120) if right else 0
+		text_w = width - px(20) - right_w
+		height = self.item_height
+		flags = RT_HALIGN_LEFT | RT_VALIGN_CENTER
 		res = [None]
-		x, y, w, h = parameters.get("TMDbListName", (5, 1, 1920, self.itemHeight))
-		res.append((eListboxPythonMultiContent.TYPE_TEXT, x, y, w, h, 0, RT_HALIGN_LEFT | RT_VALIGN_CENTER, entry and entry[0]))
+		if second:
+			half = height // 2
+			res.append((eListboxPythonMultiContent.TYPE_TEXT, px(10), px(4), text_w, half - px(2), 0, flags, entry[0]))
+			res.append((eListboxPythonMultiContent.TYPE_TEXT, px(10), half, text_w, half - px(4), 1, flags, second, COLOR_DIM, COLOR_DIM_SELECTED))
+		else:
+			res.append((eListboxPythonMultiContent.TYPE_TEXT, px(10), 0, text_w, height, 0, flags, entry[0]))
+		if right:
+			res.append((eListboxPythonMultiContent.TYPE_TEXT, width - right_w - px(10), 0, right_w, height, 1, RT_HALIGN_RIGHT | RT_VALIGN_CENTER, right))
 		return res
 
-	def getCurrent(self):
+	def get_entry(self):
 		cur = self.l.getCurrentSelection()
 		return cur and cur[0]
 
+	def set_entries(self, entries, index=0):
+		self.setList([(entry,) for entry in entries])
+		if entries:
+			self.moveToIndex(max(0, min(index, len(entries) - 1)))
 
-class tmdbConfigScreen(Setup):
+
+class TmdbBase(Screen, HelpableScreen):
+	"""Common widgets, keys, thread-safe callbacks and picture loading."""
+	media = MOVIE
+	item_id = "0"
+	scroll_widget = None
+
+	def __init__(self, session, pics=()):
+		self.skin = get_skin(self.layout)  # per instance: the OSD size can change while enigma2 runs
+		Screen.__init__(self, session)
+		HelpableScreen.__init__(self)
+		self.alive = True
+		self.picloads = {}
+		for name in ("cover", "backdrop") + tuple(pics):
+			self[name] = Pixmap()
+		for name in ("searchinfo", "hint", "key_red", "key_green", "key_yellow", "key_blue"):
+			self[name] = Label("")
+		self["key_red"].setText(T_EXIT)
+		self["key_menu"] = StaticText(_("MENU"))
+		self.delay_timer = eTimer()
+		self.delay_timer.callback.append(self.run_delayed)
+		self.delayed = None
+		self.resolving = False
+		self.onClose.append(self.mark_closed)
+		if not isdir(TEMP_DIR):
+			makedirs(TEMP_DIR, exist_ok=True)
+		apply_settings()
+
+	# ---------------------------------------------------------------- keys
+	def set_actions(self, extra):
+		actions = {
+			"cancel": (self.exit, T_EXIT),
+			"red": (self.exit, T_EXIT),
+			"up": (self.key_up, T_UP),
+			"down": (self.key_down, T_DOWN),
+			"left": (self.key_left, T_PAGE_UP),
+			"right": (self.key_right, T_PAGE_DOWN),
+			"nextBouquet": (self.scroll_up, T_PAGE_UP),
+			"prevBouquet": (self.scroll_down, T_PAGE_DOWN),
+			"menu": (self.open_setup, T_SETUP),
+		}
+		actions.update(extra)
+		self["actions"] = HelpableActionMap(self, "TMDbActions", actions, -1)
+
+	def has_list(self):
+		return "list" in self
+
+	def move(self, how):
+		if self.has_list():
+			getattr(self["list"], how)()
+			self.selection_changed()
+		elif how in ("up", "pageUp"):
+			self.scroll_up()
+		else:
+			self.scroll_down()
+
+	def key_up(self):
+		self.move("up")
+
+	def key_down(self):
+		self.move("down")
+
+	def key_left(self):
+		self.move("pageUp")
+
+	def key_right(self):
+		self.move("pageDown")
+
+	def scroll_up(self):
+		if self.scroll_widget:
+			self[self.scroll_widget].pageUp()
+
+	def scroll_down(self):
+		if self.scroll_widget:
+			self[self.scroll_widget].pageDown()
+
+	def selection_changed(self):
+		"""Called after the list selection moved."""
+
+	def open_setup(self):
+		self.session.open(TmdbConfigScreen)
+
+	def exit(self):
+		self.close()
+
+	def mark_closed(self):
+		self.alive = False
+		self.delay_timer.stop()
+		self.picloads = {}
+
+	# ---------------------------------------------------------------- async
+	def run_bg(self, func, callback, *args, **kwargs):
+		def guarded(result, error):
+			if getattr(self, "alive", False):
+				callback(result, error)
+		run_async(func, guarded, *args, **kwargs)
+
+	def later(self, func, delay=300):
+		self.delayed = func
+		self.delay_timer.start(delay, True)
+
+	def run_delayed(self):
+		func, self.delayed = self.delayed, None
+		if func and getattr(self, "alive", False):
+			func()
+
+	def set_status(self, text):
+		self["searchinfo"].setText(text)
+
+	def fail(self, error=None):
+		print(f"[TMDB] request failed: {error}")
+		self.set_status(T_FAIL)
+
+	# ---------------------------------------------------------------- pictures
+	def image_url(self, path, size=None):
+		return td.image_url(path, size or config.plugins.tmdb.themoviedb_coversize.value)
+
+	def has_widget(self, widget):
+		return widget in self and self[widget].instance is not None
+
+	def show_pic(self, widget, path, fallback=None):
+		if not self.has_widget(widget):
+			return
+		if not path or not exists(path):
+			path = fallback
+		if not path or not exists(path):
+			self[widget].hide()
+			return
+		loader = self.picloads.get(widget)
+		if loader is None:
+			loader = ePicLoad()
+			loader.PictureData.get().append(lambda _info=None, name=widget: self.pic_ready(name))
+			self.picloads[widget] = loader
+		size = self[widget].instance.size()
+		loader.setPara((size.width(), size.height(), 1, 1, False, 1, "#FF000000"))
+		loader.startDecode(path)
+
+	def pic_ready(self, widget):
+		loader = self.picloads.get(widget)
+		if not loader or not getattr(self, "alive", False) or not self.has_widget(widget):
+			return
+		ptr = loader.getData()
+		if ptr is not None:
+			try:
+				self[widget].instance.setPixmap(ptr.__deref__())
+			except AttributeError:
+				self[widget].instance.setPixmap(ptr)
+			self[widget].show()
+
+	def fetch_pic(self, widget, urls, file_name, fallback=None, check=None):
+		"""Show a cached file or download it; check() -> False drops stale results."""
+		if not urls:
+			self.show_pic(widget, None, fallback)
+			return
+		if exists(file_name):
+			self.show_pic(widget, file_name, fallback)
+			return
+
+		def done(result, error):
+			if check is None or check():
+				self.show_pic(widget, None if error else result, fallback)
+		self.run_bg(download_file, done, urls, file_name)
+
+	def backdrop_name(self):
+		return f"{TEMP_DIR}{self.media}-{self.item_id}-backdrop.jpg"
+
+	def show_backdrop(self, path=None):
+		if not config.plugins.tmdb.backdrop.value:
+			return
+		name = self.backdrop_name()
+		if exists(name) or not path:
+			self.show_pic("backdrop", name)
+		else:
+			self.fetch_pic("backdrop", td.image_url(path, "w1280"), name)
+
+	# ---------------------------------------------------------------- video
+	def open_player(self, url, title):
+		# a second MoviePlayer is not allowed (singleton), and a screen on top of this one
+		# (other screen, message) means the user went on: then the video is not started
+		if MoviePlayer.instance is not None or not self.execing:
+			return
+		ref = eServiceReference(4097, 0, url)
+		ref.setName(title)
+		self.session.open(TmdbPlayer, ref)
+
+	def play_video(self, video, title):
+		if self.resolving:
+			return
+		if MoviePlayer.instance is not None:  # TMDB opened from a running movie
+			self.session.open(MessageBox, _("Stop the running movie first."), MessageBox.TYPE_INFO, timeout=5)
+			return
+		if video.get("source") == "imdb":
+			self.resolving = True
+			self.run_bg(imdb_stream, lambda url, error: self.imdb_ready(url or video["url"], title), video["url"])
+			return
+		self.resolving = True
+		self.set_status(_("Loading trailer..."))
+
+		def start(stream, error):
+			self.resolving = False
+			self.set_status(title)
+			if error or not stream:
+				detail = f"\n\n{str(error)[:200]}" if error else ""
+				self.session.open(MessageBox, _("Trailer could not be played.") + detail, MessageBox.TYPE_ERROR, timeout=8)
+				return
+			self.open_player(stream, title)
+		self.run_bg(resolve_trailer, start, video["url"])
+
+	def imdb_ready(self, url, title):
+		self.resolving = False
+		self.open_player(url, title)
+
+
+class TmdbConfigScreen(Setup):
 	def __init__(self, session):
 		Setup.__init__(self, session, "TMDB", plugin="Extensions/tmdb", PluginLanguageDomain="tmdb")
-		self.setTitle(f"TMDB - The Movie Database v{pversion}")
+		self.setTitle(f"TMDB - The Movie Database v{__version__}")
+		self.onClose.append(apply_settings)
 
 
-class tmdbScreen(Screen, HelpableScreen, CoverHelper):
-	skin = tmdbScreenSkin
+# ============================================================================
+# Search / list screen
+# ============================================================================
+class TmdbScreen(TmdbBase):
+	layout = "TmdbScreen"  # built-in skin, see skins.py
+	scroll_widget = "overview"
 
-	def __init__(self, session, text, path="", results=None, keepTemp=False):
-		Screen.__init__(self, session)
-		tmdb.API_KEY = b64decode('ZDQyZTZiODIwYTE1NDFjYzY5Y2U3ODk2NzFmZWJhMzk=')
-		if config.plugins.tmdb.apiKey.value != "intern":
-			tmdb.API_KEY = config.plugins.tmdb.apiKey.value
+	LISTS = (
+		(TRENDING, _("Trending today")),
+		(CURRENT_MOVIES, _("Current movies in cinemas")),
+		(UPCOMING_MOVIES, _("Upcoming movies")),
+		(POPULAR_MOVIES, _("Popular movies")),
+		(BEST_RATED_MOVIES, _("Best rated movies")),
+		(TV_POPULAR, _("Popular series")),
+		(TV_TOP_RATED, _("Best rated series")),
+		(TV_ON_THE_AIR, _("Series on the air")),
+		(TV_AIRING_TODAY, _("Series airing today")),
+		(SIMILAR_MOVIES, _("Similar movies")),
+		(RECOMENDED_MOVIES, _("Recommendations")),
+	)
 
-		self.cert = config.plugins.tmdb.cert.value
-		tmdb.REQUESTS_SESSION.verify = self.cert
-		self.text = cleanText(str(text))
-		self.saveFilename = str(path)
+	def __init__(self, session, text="", path="", results=None, keep_temp=False, browse=False, media=MOVIE, keepTemp=False, title="", related=None):  # noqa: N803 - keepTemp: old keyword
+		TmdbBase.__init__(self, session)
+		keep_temp = keep_temp or keepTemp
+		self.fixed_title = title  # header for a handed-over list (recommendations, collection, ...)
+		self.raw_text = str(text or "")
+		self.text = clean_text(self.raw_text)
+		self.year = extract_year(self.raw_text)
+		self.save_filename = str(path or "")
 		self.results = results
-		self.keepTemp = keepTemp
-		self.covername = noCover
-		self.actcinema = DEFAULT
-		self.searchtitle = (_("TMDB: ") + _("Results for %s"))
+		self.default_media = media
+		self.keep_temp = keep_temp
+		self.mode = TRENDING if (browse and not self.text) else DEFAULT
+		self.list_title = _("Trending today")
 		self.page = 1
-		self.id = 1
-		if not isdir(tempDir):
-			mkdir(tempDir)
+		self.total_pages = 1
+		self.rows = []
+		self.request = 0
+		self.ref = {"id": None, "media": MOVIE, "title": ""}
+		if related:  # (mode, list title, ref): recommendations or similar titles of one movie / series, with paging
+			self.mode, self.list_title, self.ref = related
+		self.auto_opened = False
+		self.auto_timer = eTimer()
+		self.auto_timer.callback.append(self.ok)
+		self.set_actions({
+			"ok": (self.ok, T_DETAILS),
+			"green": (self.ok, T_DETAILS),
+			"yellow": (self.search_string, T_EDIT),
+			"blue": (self.menu, _("Choose a movie list")),
+			"eventview": (self.search_string, T_EDIT),
+			"nextMarker": (self.next_page, _("Next result page")),
+			"prevMarker": (self.prev_page, _("Previous result page")),
+			"nextBouquet": (self.ch_up, _("Previous list page / overview up")),
+			"prevBouquet": (self.ch_down, _("Next list page / overview down")),
+		})
+		self["key_green"].setText(_("Details"))
+		self["key_yellow"].setText(T_EDIT)
+		self["key_blue"].setText(_("Lists"))
+		self["list"] = TmdbList()
+		self["overview"] = ScrollLabel("")
+		for name, caption in (("title", _("Original title:")), ("lang", _("Language:")), ("rating", T_RATING), ("date", _("Release:"))):
+			self[name] = Label("-")
+			self[f"{name}_txt"] = Label(caption)
+		self.onLayoutFinish.append(self.start)
+		self.onClose.append(self.auto_timer.stop)
 
-		print(f"[TMDB][tmdbScreen] Search for {self.text}")
-
-		HelpableScreen.__init__(self)
-		self["actions"] = HelpableActionMap(self, "TMDbActions",
-			{
-				"ok": (self.ok, _("Show details")),
-				"cancel": (self.cancel, _("Exit")),
-				"up": (self.keyUp, _("Selection up")),
-				"down": (self.keyDown, _("Selection down")),
-				"prevBouquet": (self.chDown, _("Overview down or next list page")),
-				"nextBouquet": (self.chUp, _("Overview up or previous list page")),
-				"left": (self.keyLeft, _("Page up")),
-				"right": (self.keyRight, _("Page down")),
-				"red": (self.cancel, _("Exit")),
-				"green": (self.ok, _("Show details")),
-				"yellow": (self.searchString, _("Edit search")),
-				"blue": (self.menu, _("Choose a movie list")),
-				"menu": (self.setup, _("Setup")),
-				"eventview": (self.searchString, _("Edit search"))
-			}, -1)
-
-		self['searchinfo'] = Label(_("TMDB: ") + _("Loading..."))
-		self['key_red'] = Label(_("Exit"))
-		self['key_green'] = Label(_("Details"))
-		self['key_yellow'] = Label(_("Edit search"))
-		self['key_blue'] = Label(_("More"))
-		self["key_menu"] = StaticText(_("MENU"))
-		self['list'] = createList()
-		self['overview'] = ScrollLabel("")
-		self['title'] = Label("-")
-		self['title_txt'] = Label(_("Original\nTitle:"))
-		self['lang'] = Label("-")
-		self['lang_txt'] = Label(_("Language:"))
-		self['rating'] = Label("-")
-		self['rating_txt'] = Label(_("Rating:"))
-
-		CoverHelper.__init__(self)
-
-		self.textDelayTimer = eTimer()
-		self.timer = eTimer()
-		self.timer.callback.append(self.ok)
-		self.flat_list_data = []
-
-		self.onLayoutFinish.append(self.onFinish)
-
-	def onFinish(self):
-		if self.text:
-			callInThread(self.tmdbSearch)
+	def start(self):
+		self["hint"].setText(_("CH+/-  < >: page   MENU: setup"))
+		if self.text or self.results or self.mode != DEFAULT:
+			self.search()
 		else:
-			print("[TMDB][tmdbScreen] no movie found.")
-			self['searchinfo'].setText(_("TMDB: ") + _("No results for %s") % self.text)
+			self.search_string()
 
+	# ---------------------------------------------------------------- data
 	def menu(self):
-		options = [
-			(_("Exit"), DEFAULT),
-			(_("Current movies in cinemas"), CURRENT_MOVIES),
-			(_("Upcoming movies"), UPCOMING_MOVIES),
-			(_("Popular movies"), POPULAR_MOVIES),
-			(_("Similar movies"), SIMILAR_MOVIES),
-			(_("Recommendations"), RECOMENDED_MOVIES),
-			(_("Best rated movies"), BEST_RATED_MOVIES)
+		options = [(title, mode) for mode, title in self.LISTS]
+		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=_("Choose a movie list"), list=options)
+
+	def menu_callback(self, choice):
+		if choice is None:
+			return
+		if choice[1] in RELATED_LISTS:
+			row = self.current()
+			if not row or row["media"] == PERSON:
+				self.set_status(_("Select a movie or series first"))
+				return
+			self.ref = {"id": row["id"], "media": row["media"], "title": row["title"]}
+		self.results = None
+		self.list_title = choice[0]
+		self.mode = choice[1]
+		self.page = 1
+		self.search()
+
+	def search(self):
+		self.set_status(_("Search for %s ...") % self.text if self.mode == DEFAULT else T_LOADING)
+		self.request += 1
+		request = self.request
+
+		def got_current(data, error):  # FF pressed twice, other list or new search: drop the older answer
+			if request == self.request:
+				self.got_results(data, error)
+		self.run_bg(self.fetch, got_current, self.mode, self.page, lang())
+
+	def fetch(self, mode, page, language):
+		if self.results:
+			return self.results
+		if mode == DEFAULT:
+			return self.fetch_search(page, language)
+		if mode in RELATED_LISTS:
+			return self.fetch_related(mode, page, language)
+		return self.fetch_list(mode, page, language)
+
+	def fetch_search(self, page, language):
+		adult = config.plugins.tmdb.adult.value
+
+		def search(query, query_lang):
+			return tmdb.Search().multi(query=query, language=query_lang, page=page, include_adult=adult)
+		data = search(self.text, language)
+		if not data.get(td.K_RESULTS) and language != "en":
+			data = search(self.text, "en")
+		if not data.get(td.K_RESULTS):
+			# EPG titles like "Title - Subtitle" / "Title: Episode" -> retry with the main title
+			for sep in (" - ", ": "):
+				short = clean_text(self.raw_text.split(sep)[0]) if sep in self.raw_text else ""
+				if short and short != self.text:
+					return search(short, language)
+		return data
+
+	def fetch_related(self, mode, page, language):
+		api = media_api(self.ref["media"], self.ref["id"])
+		if mode == RECOMENDED_MOVIES:
+			return api.recommendations(page=page, language=language)
+		similar = api.similar if self.ref["media"] == TV else api.similar_movies
+		return similar(page=page, language=language)
+
+	@staticmethod
+	def fetch_list(mode, page, language):
+		lists = {
+			TRENDING: (lambda: tmdb.Trending("all", "day").info, False),
+			CURRENT_MOVIES: (lambda: tmdb.Movies().now_playing, True),
+			UPCOMING_MOVIES: (lambda: tmdb.Movies().upcoming, True),
+			POPULAR_MOVIES: (lambda: tmdb.Movies().popular, True),
+			BEST_RATED_MOVIES: (lambda: tmdb.Movies().top_rated, False),
+			TV_POPULAR: (lambda: tmdb.TV().popular, False),
+			TV_TOP_RATED: (lambda: tmdb.TV().top_rated, False),
+			TV_ON_THE_AIR: (lambda: tmdb.TV().on_the_air, False),
+			TV_AIRING_TODAY: (lambda: tmdb.TV().airing_today, False),
+		}
+		if mode not in lists:
+			return {}
+		method, regional = lists[mode]
+		params = {"page": page, "language": language}
+		if regional:
+			params["region"] = region()
+		return method()(**params)
+
+	def list_media(self):
+		if self.mode in TV_LISTS:
+			return TV
+		return self.ref["media"] if self.mode in RELATED_LISTS else self.default_media
+
+	def got_results(self, data, error):
+		if error is not None:
+			self.fail(error)
+			return
+		data = data or {}
+		results = data.get(td.K_RESULTS) or []
+		self.total_pages = max(1, data.get("total_pages") or 1)
+		if self.mode == DEFAULT and not self.results:
+			results = td.sort_results(results, self.text, self.year)
+		media = self.list_media()
+		names = media_labels()
+		self.rows = [td.parse_search_result(r, media) for r in results if r.get("id")]
+		self["list"].set_entries([(td.result_label(r, names), i, r["vote"]) for i, r in enumerate(self.rows)])
+		if not self.rows:
+			self["overview"].setText("")
+			self.show_pic("cover", NO_COVER)
+			self.set_status(_("No results for %s") % self.text)
+			return
+		self.set_status(self.list_header())
+		self.selection_changed()
+		self.maybe_auto_open()
+
+	def list_header(self):
+		page = f" ({_('page ')}{self.page}/{self.total_pages})" if self.total_pages > 1 else ""
+		if self.mode == DEFAULT:
+			return f"{self.fixed_title or _('Results for %s') % self.text}{page}"
+		related = f" - {self.ref['title']}" if self.mode in RELATED_LISTS else ""
+		return f"{self.list_title}{related}{page}"
+
+	def maybe_auto_open(self):
+		real = [r for r in self.rows if r["media"] != PERSON]
+		if (config.plugins.tmdb.firsthit.value and self.mode == DEFAULT and not self.results
+				and not self.auto_opened and len(self.rows) == 1 and real):
+			self.auto_opened = True
+			self.auto_timer.start(200, True)
+
+	def current(self):
+		cur = self["list"].get_entry()
+		return self.rows[cur[1]] if cur and 0 <= cur[1] < len(self.rows) else None
+
+	def selection_changed(self):
+		row = self.current()
+		if not row:
+			return
+		self["title"].setText(row["otitle"] or "-")
+		self["lang"].setText(row["lang"] or "-")
+		self["rating"].setText(row["rating"])
+		self["date"].setText(td.format_date(row["date"]) or "-")
+		self["title_txt"].setText(_("Known for:") if row["media"] == PERSON else _("Original title:"))
+		waiting = not row["overview"] and lang() != "en" and row["media"] != PERSON
+		self["overview"].setText(row["overview"] or (T_LOADING if waiting else T_NO_DESCRIPTION))
+		self.later(lambda: self.load_selection(row))
+
+	def load_selection(self, row):
+		if self.current() is not row:
+			return
+
+		def still_selected():
+			return self.current() is row
+		fallback = NO_COVER_P if row["media"] == PERSON else NO_COVER
+		self.fetch_pic("cover", self.image_url(row["cover"]), f"{TEMP_DIR}{row['media']}-{row['id']}.jpg", fallback, still_selected)
+		if config.plugins.tmdb.backdrop.value and row["backdrop"]:
+			self.fetch_pic("backdrop", td.image_url(row["backdrop"], "w780"), f"{TEMP_DIR}{row['media']}-{row['id']}-backdrop780.jpg", check=still_selected)
+		if not row["overview"] and row["media"] != PERSON and lang() != "en":
+			self.run_bg(english_info, lambda data, err: self.got_english(row, data), row["media"], row["id"])
+
+	def got_english(self, row, data):
+		row["overview"] = ((data or {}).get(td.K_OVERVIEW) or "").strip() or T_NO_DESCRIPTION
+		if self.current() is row:
+			self["overview"].setText(row["overview"])
+
+	def ok(self):
+		row = self.current()
+		if not row:
+			return
+		cover = f"{TEMP_DIR}{row['media']}-{row['id']}.jpg"
+		if row["media"] == PERSON:
+			self.session.open(TmdbScreenPerson, cover, row["id"], "0", PERSON)
+		else:
+			self.session.open(TmdbScreenMovie, row["title"], row["media"], cover, row["id"], self.save_filename, row["backdrop"])
+
+	def next_page(self):
+		if self.total_pages > 1 and not self.results:
+			self.page = self.page + 1 if self.page < self.total_pages else 1
+			self.search()
+
+	def prev_page(self):
+		if self.total_pages > 1 and not self.results:
+			self.page = self.page - 1 if self.page > 1 else self.total_pages
+			self.search()
+
+	def ch_down(self):
+		if self.mode != DEFAULT and self.total_pages > 1:
+			self.next_page()
+		else:
+			self.scroll_down()
+
+	def ch_up(self):
+		if self.mode != DEFAULT and self.total_pages > 1:
+			self.prev_page()
+		else:
+			self.scroll_up()
+
+	def search_string(self):
+		self.session.openWithCallback(self.go_search, VirtualKeyBoard, title=_("Search for Movie:"), text=self.text)
+
+	def go_search(self, new_title):
+		if new_title:
+			self.raw_text = new_title
+			self.text = clean_text(new_title) or new_title
+			self.year = extract_year(new_title)
+			self.mode = DEFAULT
+			self.results = None
+			self.fixed_title = ""
+			self.page = 1
+			self.auto_opened = True  # no auto-open after a manual search
+			self.search()
+		elif not self.rows:
+			self.exit()
+
+	def exit(self):
+		if not self.keep_temp and isdir(TEMP_DIR):
+			shutil.rmtree(TEMP_DIR, ignore_errors=True)
+		self.close()
+
+
+# ============================================================================
+# Movie / series details
+# ============================================================================
+class TmdbScreenMovie(TmdbBase):
+	layout = "TmdbScreenMovie"  # built-in skin, see skins.py
+	scroll_widget = "fulldescription"
+	ROWS = ("year", "runtime", "country", "genre", "director", "author", "studio", "extra", "providers")
+
+	def __init__(self, session, mname, media, cover_name, fid, save_filename, backdrop=None):
+		TmdbBase.__init__(self, session, ["fsklogo", "trailerpic", "trailerplay"] + [f"castpic{i}" for i in range(CAST_SLOTS)])
+		self.mname = mname
+		self.media = media
+		self.movie = media == MOVIE
+		self.cover_name = cover_name
+		self.backdrop = backdrop if backdrop and not str(backdrop).startswith("http") else None
+		self.item_id = str(fid)
+		self.details = {}
+		self.save_filename = save_filename
+		self.text = ""
+		self.videos = []
+		self.set_actions({
+			"ok": (self.open_cast, T_CAST),
+			"green": (self.open_cast, T_CAST),
+			"yellow": (self.open_trailers, T_TRAILERS),
+			"blue": (self.menu, _("More")),
+			"eventview": (self.open_reviews, T_REVIEWS),
+			"showMovies": (self.open_trailers, T_TRAILERS),
+			"play": (self.play_first, T_PLAY),
+			"1": (self.open_cast, T_CAST),
+			"2": (self.open_trailers, T_TRAILERS),
+			"3": (self.open_gallery, T_IMAGES),
+			"4": (self.open_reviews, T_REVIEWS),
+			"5": (self.key_five, f"{T_SEASONS} / {T_RECOMMENDATIONS}"),
+		})
+		captions = {"year": _("Release:"), "runtime": _("Runtime:"), "country": _("Countries:"), "genre": _("Genre:"),
+			"director": _("Director:"), "author": _("Author:"), "studio": _("Studio:"), "extra": _("Info:"), "providers": _("Streaming:")}
+		if not self.movie:
+			captions.update({"director": _("Created by:"), "studio": _("Network:"), "runtime": _("Seasons:")})
+		for name in self.ROWS:
+			self[name] = Label("-")
+			self[f"{name}_txt"] = Label(captions[name])
+		for name in ("rating", "votes_brackets", "fsk", "trailer"):
+			self[name] = Label("")
+		for i in range(CAST_SLOTS):
+			self[f"castname{i}"] = Label("")
+		self["fulldescription"] = ScrollLabel("")
+		self["key_green"].setText(T_CAST)
+		self["key_yellow"].setText(T_TRAILERS)
+		self["key_blue"].setText(_("More"))
+		self.onLayoutFinish.append(self.start)
+
+	def start(self):
+		self["hint"].setText(_("INFO: reviews   3: images   5: more"))
+		self.set_status(T_LOADING)
+		self.show_pic("cover", self.cover_name)
+		self.show_backdrop(self.backdrop)
+		self.run_bg(self.fetch, self.got_details, lang())
+
+	def fetch(self, language):
+		append = ["credits", "videos", "external_ids", "keywords", "watch/providers"]
+		append.append("release_dates" if self.movie else "content_ratings")
+		if not self.movie:
+			append.append("aggregate_credits")
+		api = media_api(self.media, self.item_id)
+		data = api.info(language=language, append_to_response=",".join(append), include_video_language=video_languages())
+		if language != "en" and not data.get(td.K_OVERVIEW):
+			data[td.K_OVERVIEW] = english_info(self.media, self.item_id).get(td.K_OVERVIEW, "")
+		return data
+
+	def imdb_id(self):
+		return (self.details.get("external_ids") or {}).get("imdb_id") or self.details.get("imdb_id") if self.details else None
+
+	def got_imdb(self, videos, error):
+		"""IMDb trailers come after the details (IMDb can be slow): they play directly, so they go first."""
+		if videos:
+			self.videos = videos + [v for v in self.videos if v.get("source") != "imdb"]
+			self.show_trailer_zone()
+
+	def got_details(self, data, error):
+		if error is not None or not data:
+			self.fail(error)
+			return
+		self.details = data
+		self.set_status(self.mname)
+		info = td.parse_details(data, self.movie, region(), labels())
+		self.videos = info["trailers"]
+		self.show_rows(info)
+		self.show_text(info)
+		self.show_certification(info)
+		self.show_images(data)
+		self.show_cast(info["cast"])
+		self.show_trailer_zone()
+		if self.imdb_id():
+			self.run_bg(imdb_videos, self.got_imdb, self.imdb_id())
+
+	def show_rows(self, info):
+		for name in self.ROWS:
+			self[name].setText(info.get(name) or "-")
+		first = info["date"] if self.movie else info["year"]
+		state = STATUS_TEXT.get(info["status"], info["status"]) if info["status"] != "Released" else ""
+		self["year"].setText(" | ".join(x for x in (first, state) if x) or "-")
+		self["rating"].setText(info["rating"])
+		self["votes_brackets"].setText(f"({info['votes']})")
+
+	def show_text(self, info):
+		head = ", ".join(x for x in (info["genre"], info["country"], info["year"], info["runtime"]) if x)
+		ids = " | ".join(x for x in (info["original_title"] if info["original_title"] not in self.mname else "", f"IMDb {info['imdb']}" if info["imdb"] else "") if x)
+		parts = [
+			highlight(info["tagline"]) if info["tagline"] else "",
+			head, ids,
+			info["overview"] or T_NO_DESCRIPTION,
+			section(T_COLLECTION, info["collection"]),
+			section(_("Keywords"), info["keywords"]),
+			section(_("Spoken languages"), info["languages"]),
+			section(T_SEASONS, info["seasons_text"]),
+			section(T_CAST, info["cast_text"]),
+			section(T_CREW, info["crew_text"]),
 		]
-		self.session.openWithCallback(self.menuCallback, ChoiceBox, list=options)
+		text = "\n\n".join(p for p in parts if p)
+		self.text = sub(r'\\c[0-9a-fA-F]{8}', '', text)
+		self["fulldescription"].setText(text)
 
-	def menuCallback(self, ret):
-		self.id = 1
-		self.title = ""
-		self.page = 1
-		self.totalpages = 1
-		if ret is not None:
-			self.searchtitle = ret[0]
-			self.actcinema = ret[1]
+	def show_certification(self, info):
+		logo, text = td.certification_logo(info["certs"], region(), lambda name: exists(f"{PIC_DIR}{name}.png"), info.get("origin"))
+		if logo:
+			self.show_pic("fsklogo", f"{PIC_DIR}{logo}.png")
+		elif text:
+			self["fsk"].setText(text)
 
-		idx = self['list'].getSelectedIndex()
-		if self.actcinema in (SIMILAR_MOVIES, RECOMENDED_MOVIES) and idx is not None:
-			if 0 <= idx < len(self.flat_list_data):
-				self.id = self.flat_list_data[idx][3]
-				self.title = self.flat_list_data[idx][0]
-		callInThread(self.tmdbSearch)
+	def show_images(self, data):
+		if not exists(self.cover_name) and data.get(td.K_POSTER):
+			self.cover_name = f"{TEMP_DIR}{self.media}-{self.item_id}.jpg"
+			self.fetch_pic("cover", self.image_url(data[td.K_POSTER]), self.cover_name, NO_COVER)
+		elif not exists(self.cover_name):
+			self.show_pic("cover", NO_COVER)
+		if data.get(td.K_BACKDROP) and not exists(self.backdrop_name()):
+			self.show_backdrop(data[td.K_BACKDROP])
 
-	def tmdbSearch(self):
-		self['searchinfo'].setText(_("TMDB: ") + _("Search for %s ...") % self.text)
-		self.lang = config.plugins.tmdb.lang.value
-		res = []
-		self.flat_list_data = []
-		self.count = 0
-		json_data = {}
-		try:
-			if self.results:
-				json_data = self.results
-			elif self.actcinema == DEFAULT:
-				search = tmdb.Search()
-				json_data = search.multi(query=self.text, language=self.lang)
-
-				if (not json_data or not json_data.get('results')) and self.lang != "en":
-					print(f"[TMDB] No regional results found for '{self.text}'. Retrying search in English fallback.")
-					json_data = search.multi(query=self.text, language="en")
-
-			elif self.actcinema == CURRENT_MOVIES:
-				json_data = tmdb.Movies().now_playing(page=self.page, language=self.lang)
-			elif self.actcinema == UPCOMING_MOVIES:
-				json_data = tmdb.Movies().upcoming(page=self.page, language=self.lang)
-			elif self.actcinema == POPULAR_MOVIES:
-				json_data = tmdb.Movies().popular(page=self.page, language=self.lang)
-			elif self.actcinema == SIMILAR_MOVIES:
-				json_data = tmdb.Movies(self.id).similar_movies(page=self.page, language=self.lang)
-			elif self.actcinema == RECOMENDED_MOVIES:
-				json_data = tmdb.Movies(self.id).recommendations(page=self.page, language=self.lang)
-			elif self.actcinema == BEST_RATED_MOVIES:
-				json_data = tmdb.Movies().top_rated(page=self.page, language=self.lang)
-		except Exception as e:
-			print("[TMDB][tmdbScreen] tmdb search fail", e)
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-			return
-
-		if json_data and json_data.get('results'):
-			self.totalpages = json_data['total_pages']
-
-			for IDs in json_data['results']:
-				self.count += 1
-				media = fid = title = date = coverPath = backdropPath = ""
-				if 'media_type' in IDs:
-					media = IDs['media_type']
-				else:
-					media = "movie"
-				if 'id' in IDs:
-					fid = str(IDs['id'])
-				if 'title' in IDs:
-					title = IDs['title']
-				if 'name' in IDs:
-					title = IDs['name']
-				if 'release_date' in IDs:
-					date = f", {IDs['release_date'][:4]}"
-				if 'first_air_date' in IDs:
-					date = f", {IDs['first_air_date'][:4]}"
-				if date == ", ":
-					date = ""
-
-				mediasubst = {"movie": _("Movie"), "person": _("Person")}.get(media, _("Series"))
-				title = f"{title} ({mediasubst}{date})"
-
-				if 'poster_path' in IDs:
-					coverPath = str(IDs['poster_path'])
-				elif 'profile_path' in IDs:
-					coverPath = str(IDs['profile_path'])
-				if 'backdrop_path' in IDs:
-					backdropPath = str(IDs['backdrop_path'])
-
-				url_cover = self.imageURL(coverPath)
-				url_backdrop = self.imageURL(backdropPath)
-
-				otitle = lang = rating = "-"
-				overview = IDs.get("overview", "").strip() if "overview" in IDs else ""
-
-				if 'original_title' in IDs:
-					otitle = IDs['original_title']
-				elif 'original_name' in IDs:
-					otitle = IDs['original_name']
-				if 'original_language' in IDs:
-					lang = str(IDs['original_language'])
-				if 'vote_average' in IDs:
-					rating = f"{IDs['vote_average']:.1f} ({IDs['vote_count']})"
-
-				if fid or title or media:
-					row_list = [title, url_cover, media, fid, url_backdrop, otitle, lang, rating, overview]
-					res.append((row_list,))
-					self.flat_list_data.append(row_list)
-
-			if res:
-				self['list'].setList(res)
-				if self.actcinema != DEFAULT:
-					self['searchinfo'].setText(f"{_('TMDB: ')}{self.searchtitle} ({_('page ')}{self.page}/{self.totalpages}) {self.title}")
-				else:
-					self['searchinfo'].setText(f"{_('TMDB: ')}{_('Results for %s') % self.text}")
-				if hasattr(self['list'], 'moveTop'):
-					self['list'].moveTop()
-				else:
-					self['list'].goTop()
-				self.getInfo()
-		else:
-			print("[TMDB] data not found")
-			self.showCover(noCover)
-			self['searchinfo'].setText(f"{_('TMDB: ')}{_('Data not found!')}")
-			if self.count == 1:
-				self['searchinfo'].setText(_("TMDB: ") + _("Results for %s") % self.text)
-			if "total_results" not in json_data or json_data['total_results'] == 0:
-				self['searchinfo'].setText(_("TMDB: ") + _("No results for %s") % self.text)
-
-	def getInfo(self):
-		try:
-			idx = self['list'].getSelectedIndex()
-			if idx is None or idx < 0 or idx >= len(self.flat_list_data):
-				self.showCover(noCover)
-				return
-			current = self.flat_list_data[idx]
-		except Exception:
-			self.showCover(noCover)
-			return
-
-		url_cover = current[1]
-		media = current[2]
-		fid = current[3]
-		overview_text = current[8]
-
-		self.textDelayTimer.stop()
-		if self.textDelayTimer.callback:
-			del self.textDelayTimer.callback[0]
-
-		if (not overview_text or not overview_text.strip()) and self.lang != "en":
-			self.textDelayTimer.callback.append(boundFunction(callInThread, self.fetchLazyText, media, fid, idx))
-			self.textDelayTimer.start(300, True)
-		else:
-			self['overview'].setText(overview_text if overview_text else NO_DESCRIPTION)
-
-		self['title'].setText(current[5])
-		self['lang'].setText(current[6])
-		self['rating'].setText(current[7])
-
-		if url_cover.endswith("None"):
-			self.showCover(noCover)
-		else:
-			file_name = f"{tempDir}{media}-{fid}.jpg"
-			if not exists(file_name):
-				self.delayDownload(url_cover, file_name, self.getData, self.dataError)
+	def show_cast(self, cast):
+		enabled = config.plugins.tmdb.castpics.value
+		for i in range(CAST_SLOTS):
+			person = cast[i] if enabled and i < len(cast) else None
+			if person:
+				self[f"castname{i}"].setText(f"{person['name']}\n{person['role']}".strip())
+				self.fetch_pic(f"castpic{i}", td.image_url(person["profile"], "w185"), f"{TEMP_DIR}person-{person['id']}-w185.jpg", NO_COVER_P)
 			else:
-				self.showCover(file_name)
+				self[f"castname{i}"].setText("")
+				self.show_pic(f"castpic{i}", None)
 
-	def fetchLazyText(self, media, fid, idx):
-		api = None
-		if media == "movie":
-			api = tmdb.Movies(int(fid))
-		elif media == "tv":
-			api = tmdb.TV(int(fid))
+	def show_trailer_zone(self):
+		if not self.videos:
+			self["trailer"].setText(_("No trailer available."))
+			self.show_pic("trailerplay", None)
+			self.show_pic("trailerpic", None)
+			return
+		count = len(self.videos)
+		self["trailer"].setText(f"{T_TRAILERS} ({count})\nPLAY  /  2")
+		first = self.videos[0]
+		self.fetch_pic("trailerpic", video_thumbs(first), video_thumb_file(first))
 
-		if api:
-			try:
-				en_data = api.info(language="en")
-				overview_text = en_data.get("overview", "").strip()
-
-				if self['list'].getSelectedIndex() == idx:
-					self.flat_list_data[idx][8] = overview_text
-					self['overview'].setText(overview_text if overview_text else NO_DESCRIPTION)
-			except Exception as e:
-				print(f"[TMDB] Lazy fallback fetch failed in tmdbScreen: {e}")
-
-	def getData(self, coverSaved, url_cover):
-		try:
-			idx = self['list'].getSelectedIndex()
-			if idx is not None and 0 <= idx < len(self.flat_list_data):
-				if url_cover == self.flat_list_data[idx][1]:
-					self.showCover(coverSaved)
-		except Exception:
-			pass
-
-	def dataError(self, error, url_cover):
-		print(f"[TMDB] Error: {error}")
-		self.getData(noCover, url_cover)
-
-	def showCover(self, coverName):
-		if not exists(coverName):
-			coverName = noCover
-
-		if exists(coverName):
-			self.decodeCover(coverName)
-		self.covername = coverName
-		if config.plugins.tmdb.firsthit.value and self.count == 1:
-			self.timer.start(100, True)
-
-	def ok(self):
-		self.timer.stop()
-		try:
-			idx = self['list'].getSelectedIndex()
-			if idx is not None and 0 <= idx < len(self.flat_list_data):
-				check = self.flat_list_data[idx]
-				title = check[0]
-				media = check[2]
-				fid = check[3]
-				self.covername = f"{tempDir}{media}-{fid}.jpg"
-				self.url_backdrop = check[4]
-				if media == "person":
-					self.session.open(tmdbScreenPerson, self.covername, fid, self.id, media)
-				else:
-					self.session.open(tmdbScreenMovie, title, media, self.covername, fid, self.saveFilename, self.url_backdrop)
-		except Exception as e:
-			print(f"[TMDB] ok error: {e}")
-
-	def keyLeft(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].pageUp()
-			self.getInfo()
-
-	def keyRight(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].pageDown()
-			self.getInfo()
-
-	def keyDown(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].down()
-			self.getInfo()
-
-	def keyUp(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].up()
-			self.getInfo()
-
-	def chDown(self):
-		if self.actcinema != DEFAULT:
-			self.page += 1
-			if self.page > self.totalpages:
-				self.page = 1
-			callInThread(self.tmdbSearch)
+	# ---------------------------------------------------------------- sub screens
+	def play_first(self):
+		if self.videos:
+			self.play_video(self.videos[0], self.mname)
 		else:
-			self['overview'].pageDown()
+			self.open_trailers()
 
-	def chUp(self):
-		if self.actcinema != DEFAULT:
-			self.page -= 1
-			if self.page <= 0:
-				self.page = 1
-			callInThread(self.tmdbSearch)
-		else:
-			self['overview'].pageUp()
+	def open_trailers(self):
+		self.session.open(TmdbScreenTrailers, self.mname, self.item_id, self.media, self.videos or None, self.imdb_id())
 
-	def keyYellow(self):
-		return
+	def open_cast(self):
+		self.session.open(TmdbScreenCast, self.mname, self.item_id, self.media)
 
-	def setup(self):
-		self.session.open(tmdbConfigScreen)
+	def open_gallery(self):
+		self.session.open(TmdbScreenGallery, self.mname, self.item_id, self.media)
 
-	def searchString(self):
-		self.actcinema = DEFAULT
-		self.session.openWithCallback(self.goSearch, VirtualKeyBoard, title=(_("Search for Movie:")), text=self.text)
+	def open_reviews(self):
+		self.session.open(TmdbScreenReviews, self.mname, self.item_id, self.media)
 
-	def goSearch(self, newTitle):
-		if newTitle:
-			self.text = newTitle
-			print(f"[TMDB] Manual search for: {self.text}")
-			callInThread(self.tmdbSearch)
+	def open_seasons(self):
+		self.session.open(TmdbScreenSeason, self.mname, self.item_id, self.media, self.details)
 
-	def cancel(self):
-		if not self.keepTemp:
-			self.delCover()
-		self.close()
-
-	def delCover(self):
-		if isdir(tempDir):
-			shutil.rmtree(tempDir)
-
-
-class tmdbScreenMovie(Screen, HelpableScreen, CoverHelper):
-	skin = tmdbScreenMovieSkin
-
-	def __init__(self, session, mname, media, coverName, fid, saveFilename, url_backdrop):
-		Screen.__init__(self, session)
-		self.mname = mname
-		self.media = media
-		self.movie = self.media == "movie"
-		self.coverName = coverName
-		self.url_backdrop = url_backdrop
-		self.id = fid
-		self.info = self.credits = None
-		self.saveFilename = saveFilename
-
-		HelpableScreen.__init__(self)
-		self["actions"] = HelpableActionMap(self, "TMDbActions",
-			{
-				"ok": (self.ok, _("Cast")),
-				"cancel": (self.cancel, _("Exit")),
-				"up": (self.keyLeft, _("Selection up")),
-				"down": (self.keyRight, _("Selection down")),
-				"left": (self.keyLeft, _("Page up")),
-				"right": (self.keyRight, _("Page down")),
-				"red": (self.cancel, _("Exit")),
-				"green": (self.keyGreen, _("Cast")),
-				"yellow": (self.keyYellow, _("Seasons")),
-				"blue": (self.menu, _("File operations")),
-				"menu": (self.setup, _("Setup")),
-				"eventview": (self.showReviews, _("Reviews")),
-				"showMovies": (self.showTrailer, _("Show Trailer"))
-			}, -1)
-
-		self['searchinfo'] = Label(_("TMDB: ") + _("Loading..."))
-		self['genre'] = Label("-")
-		self['genre_txt'] = Label(_("Genre:"))
-		self['fulldescription'] = ScrollLabel("")
-		self['rating'] = Label("0.0")
-		self['votes'] = Label("-")
-		self['votes_brackets'] = Label("")
-		self['votes_txt'] = Label(_("Votes:"))
-		self['fsk'] = Label()
-		self['runtime'] = Label("-")
-		self['runtime_txt'] = Label(_("Runtime:"))
-		self['year'] = Label("-")
-		self['year_txt'] = Label(_("Year:"))
-		self['country'] = Label("-")
-		self['country_txt'] = Label(_("Countries:"))
-		self['director'] = Label("-")
-		self['director_txt'] = Label(_("Director:"))
-		self['author'] = Label("-")
-		self['author_txt'] = Label(_("Author:"))
-		self['studio'] = Label("-")
-		self['studio_txt'] = Label(_("Studio:"))
-		self['key_red'] = Label(_("Exit"))
-		self['key_green'] = Label(_("Cast"))
-		self['key_yellow'] = Label(_("Seasons"))
-		self['key_blue'] = Label(_("More"))
-		self["key_menu"] = StaticText(_("MENU"))
-		CoverHelper.__init__(self, True, True)
-		self.onLayoutFinish.append(self.onFinish)
-
-	def onFinish(self):
+	def key_five(self):
 		if self.movie:
-			self['key_yellow'].setText("")
-		if self.saveFilename == "":
-			self['key_blue'].setText("")
-		print(f"[TMDB] Selected: {self.mname}")
-		self.showCover(self.coverName)
-		self.getBackdrop(self.url_backdrop)
-		callInThread(self.tmdbSearch)
+			self.open_related("recommendations", T_RECOMMENDATIONS)
+		else:
+			self.open_seasons()
 
 	def menu(self):
-		if self.saveFilename:
-			options = [
-				(_("Save movie description"), 1),
-				(_("Delete movie EIT file"), 2),
-				(_("Save movie cover"), 3),
-				(_("Save movie backdrop"), 4),
-				("1+2", 5),
-				("1+3", 6),
-				("1+2+3", 7),
-				("1+2+3+4", 8),
-				("3+4", 9)
-			]
-			self.session.openWithCallback(self.menuCallback, ChoiceBox, list=options)
-
-	def menuCallback(self, ret):
-		if ret is None:
-			return
-		if ret[1] in (1, 5, 6, 7, 8):
-			self.createTXT()
-		if ret[1] in (2, 5, 7, 8):
-			self.deleteEIT()
-		if ret[1] in (3, 6, 7, 8, 9):
-			self.saveCover()
-		if ret[1] in (4, 8, 9):
-			self.saveBackdrop()
-
-	def keyLeft(self):
-		self['fulldescription'].pageUp()
-
-	def keyRight(self):
-		self['fulldescription'].pageDown()
-
-	def tmdbSearch(self):
-		self.lang = config.plugins.tmdb.lang.value
-		self['searchinfo'].setText(_("TMDB: ") + _("Loading..."))
-
-		videos = None
-		try:
-			append = "credits,"
-			if TrailerSupport:
-				append += "videos,"
-			if self.movie:
-				fsk = "releases"
-				api = tmdb.Movies(self.id)
-			else:
-				fsk = "content_ratings"
-				api = tmdb.TV(self.id)
-			append += fsk
-			self.info = json_data = api.info(language=self.lang, append_to_response=append)
-			self.credits = json_data_cast = json_data['credits']
-			json_data_fsk = json_data[fsk]
-			if TrailerSupport:
-				videos = json_data['videos']
-			if json_data['overview'] == "" and self.lang != "en":
-				json_data = api.info(language="en")
-			self['searchinfo'].setText(self.mname)
-		except Exception as e:
-			print("[TMDB][tmdbScreenMovie]1 tmdb read fail", e)
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-			return
-		year = vote_average = vote_count = runtime = country_string = genre_string = subtitle = cast_string = season = ""
-		crew_string = director = author = studio_string = ""
-
-		self.trailer = videos["results"] if TrailerSupport and videos else None
-
-		if 'release_date' in json_data:
-			year = json_data['release_date'][:4]
-			self['year'].setText(year)
-
-		if 'vote_average' in json_data:
-			vote_average = json_data['vote_average']
-			self['rating'].setText(f"{vote_average:.1f}")
-
-		if 'vote_count' in json_data:
-			vote_count = str(json_data['vote_count'])
-			self['votes'].setText(vote_count)
-			self['votes_brackets'].setText(f"({vote_count})")
-
-		if 'runtime' in json_data and json_data['runtime']:
-			runtime = f"{json_data['runtime']} min."
-			self['runtime'].setText(runtime)
-
-		if 'production_countries' in json_data:
-			for country in json_data['production_countries']:
-				country_string += f"{country['iso_3166_1']}/"
-			country_string = country_string[:-1]
-			self['country'].setText(country_string)
-
-		if 'genres' in json_data:
-			for genre in json_data['genres']:
-				genre_string += f"{genre['name']}, "
-			genre_string = genre_string[:-2]
-			self['genre'].setText(genre_string)
-
-		if 'tagline' in json_data:
-			subtitle = json_data['tagline']
-
-		if 'cast' in json_data_cast:
-			for cast in json_data_cast['cast']:
-				castx = cast['name'] if cast['character'] == "" else f"{cast['name']} ({cast['character']})"
-				cast_string += f"{castx}\n"
-			cast_string = cast_string[:-1]
-			if cast_string:
-				cast_string = f"{highlightText(_('Cast'))}\n{cast_string}"
-
-		if 'crew' in json_data_cast:
-			for crew in json_data_cast['crew']:
-				crew_name = crew['name']
-				crew_job = crew['job']
-				crew_string += f"{crew_name} ({crew_job})\n"
-
-				if crew_job == "Director":
-					director += f"{crew_name}, "
-				if crew_job == "Screenplay" or crew_job == "Writer":
-					author += f"{crew_name}, "
-			crew_string = crew_string[:-1]
-			if crew_string:
-				crew_string = f"{highlightText(_('Crew'))}\n{crew_string}"
-			director = director[:-2]
-			author = author[:-2]
-			self['director'].setText(director)
-			self['author'].setText(author)
-
-		if 'production_companies' in json_data:
-			for studio in json_data['production_companies']:
-				studio_string += f"{studio['name']}, "
-			studio_string = studio_string[:-2]
-			self['studio'].setText(studio_string)
-
+		options = [(T_TRAILERS, "trailers"), (T_IMAGES, "gallery"), (T_REVIEWS, "reviews"), (T_CAST, "cast")]
 		if not self.movie:
-			year = country_string = director = studio_string = runtime = episodes = ""
+			options.append((T_SEASONS, "seasons"))
+		options += [(T_RECOMMENDATIONS, "recommendations"), (_("Similar"), "similar")]
+		collection = (self.details or {}).get("belongs_to_collection")
+		if collection:
+			options.append((f"{T_COLLECTION}: {collection.get('name', '')}", "collection"))
+		if self.save_filename:
+			options += [(_("Save movie description"), "txt"), (_("Delete movie EIT file"), "eit"), (_("Save movie cover"), "cover"),
+				(_("Save movie backdrop"), "backdrop"), (_("Save description + cover + backdrop"), "all")]
+		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=self.mname, list=options)
 
-			if 'first_air_date' in json_data:
-				year = json_data['first_air_date'][:4]
-				self['year'].setText(year)
-
-			if 'origin_country' in json_data:
-				for country in json_data['origin_country']:
-					country_string += f"{country}/"
-				country_string = country_string[:-1]
-				self['country'].setText(country_string)
-
-			if 'created_by' in json_data:
-				for directors in json_data['created_by']:
-					director += f"{directors['name']}, "
-				director = director[:-2]
-				self['director'].setText(_("Various"))
-				self['author'].setText(director)
-
-			if 'networks' in json_data:
-				for studio in json_data['networks']:
-					studio_string += f"{studio['name']}, "
-				studio_string = studio_string[:-2]
-				self['studio'].setText(studio_string)
-
-			seasons = json_data.get("number_of_seasons", "")
-			episodes = json_data.get("number_of_episodes", "")
-			runtime = f"{ngettext('{n} Season', '{n} Seasons', seasons).format(n=seasons)} / {ngettext('{n} Episode', '{n} Episodes', episodes).format(n=episodes)}"
-			self['runtime'].setText(runtime)
-
-			if 'seasons' in json_data:
-				for seasons in json_data['seasons']:
-					if seasons['season_number'] >= 1:
-						syear = str(seasons['air_date'])[:7]
-						syear = "" if syear == "None" else f" ({syear})"
-						season += f"{_('Season')} {seasons['season_number']} / {seasons['episode_count']}{syear}\n"
-				if season:
-					season = f"{highlightText(_('Seasons'))}\n{season}"
-
-		description = json_data['overview']
-		description = [info for info in (description, cast_string, crew_string) if info]
-		description = "\n\n".join(description)
-
-		movieinfo = [info for info in (genre_string, country_string, year, runtime) if info]
-		movieinfo = ", ".join(movieinfo)
-
-		fulldescription = [info for info in (subtitle, movieinfo, description, season) if info]
-		fulldescription = "\n\n".join(fulldescription)
-		self['fulldescription'].setText(fulldescription)
-		self.text = fulldescription
-
-		fsk = None
-		aus = None
-		ages = []
-		fsk_text = None
-		if self.movie:
-			key1 = 'countries'
-			key2 = 'certification'
+	def menu_callback(self, choice):
+		if choice is None:
+			return
+		actions = {
+			"trailers": self.open_trailers, "gallery": self.open_gallery, "reviews": self.open_reviews,
+			"cast": self.open_cast, "seasons": self.open_seasons, "txt": self.create_txt, "eit": self.delete_eit,
+			"cover": self.save_cover, "backdrop": self.save_backdrop, "all": self.save_all,
+		}
+		if choice[1] in actions:
+			actions[choice[1]]()
 		else:
-			key1 = 'results'
-			key2 = 'rating'
-		if key1 in json_data_fsk:
-			for country in json_data_fsk[key1]:
-				c = str(country['iso_3166_1'])
-				val = country[key2]
-				if c == "DE":
-					fsk = val
-				elif c == "AU":
-					aus = val.lower().replace(" ", "").replace("+", "")
-					break
-				else:
-					try:
-						ages.append(int(search(r'\d+', val).group(0)))
-					except Exception:
-						pass
-		if fsk:
-			fsk = f"fsk_{fsk}"
-		elif aus:
-			fsk = f"aus_{aus}"
-		elif ages:
-			ages.sort()
-			fsk = f"age_{ages[len(ages) // 2]}"
-		else:
-			if 'origin_country' in json_data and json_data['origin_country']:
-				origin = json_data['origin_country'][0]
-				for country in json_data_fsk[key1]:
-					c = str(country['iso_3166_1'])
-					val = country[key2]
-					if val and (not fsk_text or c == origin or c == "US"):
-						fsk_text = f"{val}\n({c})"
-						if c == origin:
-							break
-				if fsk_text:
-					self['fsk'].setText(fsk_text)
-				else:
-					fsk = "fsk_100"
-		if fsk:
-			self.showFSK(fsk)
+			self.open_related(choice[1], choice[0])
 
-	def playTrailer(self, url):
-		if url:
-			if YoutubeDLP:
-				try:
-					ydl = YoutubeDLP({"format": "b", "no_color": True, "usenetrc": True})
-					result = ydl.extract_info(url, download=False)
-					result = ydl.sanitize_info(result)
-					if result and result.get("url"):
-						url = result["url"]
-				except Exception as e:
-					print(f"[TMDB] YoutubeDLP Error: {e}")
-			elif YoutubeDL:
-				try:
-					ydl = YoutubeDL({'format': 'best'})
-					result = ydl.extract_info(url, download=False)
-					if result and result.get("url"):
-						url = result["url"]
-				except Exception as e:
-					print(f"[TMDB] YoutubeDL Error: {e}")
-			if url:
-				from Screens.InfoBar import MoviePlayer
-				sref = eServiceReference(4097, 0, url)
-				sref.setName(self.mname)
-				self.session.open(MoviePlayer, sref, fromMovieSelection=False)
+	def open_related(self, kind, label):
+		if kind != "collection":  # recommendations / similar: the list screen pages through them itself
+			mode = RECOMENDED_MOVIES if kind == "recommendations" else SIMILAR_MOVIES
+			ref = {"id": self.item_id, "media": self.media, "title": self.mname}
+			self.session.open(TmdbScreen, self.mname, keep_temp=True, media=self.media, related=(mode, label, ref))
+			return
+		self.related_title = label
+		self.run_bg(self.fetch_collection, self.got_collection, lang())
 
-	def showTrailer(self):
-		if self.trailer:
-			choiceList = []
-			for video in self.trailer:
-				if video.get("site") == "YouTube":
-					name = video.get("name")
-					type = video.get("type")
-					if type:
-						name = f"{name} ({type})"
-					link = f"https://www.youtube.com/watch?v={video['key']}"
-					choiceList.append((name, link))
-			self.session.openWithCallback(self.playTrailer, MessageBox, text="", list=choiceList, windowTitle=_("Select Video"))
+	def fetch_collection(self, language):
+		collection = self.details.get("belongs_to_collection") or {}
+		parts = tmdb.Collections(collection.get("id")).info(language=language).get("parts", [])
+		parts.sort(key=lambda part: part.get(td.K_RELEASE) or "9999")
+		return {td.K_RESULTS: parts, "total_pages": 1}
 
-	def showCover(self, coverName):
-		if not exists(coverName):
-			coverName = noCover
+	def got_collection(self, data, error):
+		if error or not data or not data.get(td.K_RESULTS):
+			self.session.open(MessageBox, status(T_NO_RESULTS), MessageBox.TYPE_INFO, timeout=3)
+			return
+		self.session.open(TmdbScreen, self.mname, results=data, keep_temp=True, media=self.media, title=self.related_title)
 
-		if exists(coverName):
-			self.decodeCover(coverName)
-
-	def getBackdrop(self, url_backdrop):
-		backdrop_saved = self.backdropName()
-		if exists(backdrop_saved):
-			self.decodeBackdrop(backdrop_saved)
-		elif url_backdrop.endswith("None"):
-			print("[TMDB] No backdrop found")
-		else:
-			callInThread(threadDownloadPage, url_backdrop, backdrop_saved, self.gotBackdrop, self.dataError)
-
-	def gotBackdrop(self, backdrop, url_backdrop):
-		self.showBackdrop()
-
-	def dataError(self, error, url_backdrop):
-		print(f"[TMDB] Error: {error}")
-
-	def showFSK(self, fsk):
-		self.fsklogo = f"/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/{fsk}.png"
-		self.decodeFsk(self.fsklogo)
-
-	def ok(self):
-		self.keyGreen()
-
-	def setup(self):
-		self.session.open(tmdbConfigScreen)
-
-	def keyYellow(self):
-		if not self.movie:
-			self.session.open(tmdbScreenSeason, self.mname, self.id, self.media, self.info)
-
-	def keyGreen(self):
-		self.session.open(tmdbScreenPeople, self.mname, self.id, self.media, self.credits, self.info)
-
-	def showReviews(self):
-		self.session.open(tmdbScreenReviews, self.mname, self.id, self.media)
-
-	def cancel(self):
+	def exit(self):
 		self.close(True)
 
-	def saveCover(self):
-		saveFile = cleanEnd(self.saveFilename)
-		if exists(self.saveFilename):
-			try:
-				if config.plugins.tmdb.coverQuality.value != "original":
-					width, height = config.plugins.tmdb.coverQuality.value.split("x", 1)
-					img = Image.open(self.coverName)
-					img = img.convert('RGBA', colors=256)
-					img = img.resize((int(width), int(height)), Image.Resampling.LANCZOS)
-					img.save(self.coverName)
+	# ---------------------------------------------------------------- files
+	def target(self, suffix):
+		return f"{clean_end(self.save_filename)}{suffix}"
 
-				shutil.copy(self.coverName, f"{saveFile}.jpg")
-				self.session.open(MessageBox, _("Cover saved!"), type=1, timeout=3)
-				print(f"[TMDB] Cover {saveFile}.jpg created")
-			except Exception:
-				print("[TMDB] Error saving cover!")
+	@staticmethod
+	def resize_copy(src, dst, quality):
+		if Image and quality != "original":
+			width, height = quality.split("x", 1)
+			img = Image.open(src).convert("RGB")
+			img = img.resize((int(width), int(height)), getattr(Image, "Resampling", Image).LANCZOS)
+			img.save(dst, "JPEG", quality=90)
+		else:
+			shutil.copy(src, dst)
 
-	def saveBackdrop(self):
-		saveFile = cleanEnd(self.saveFilename)
-		if exists(self.saveFilename):
-			try:
-				backdrop_saved = self.backdropName()
-				if config.plugins.tmdb.backdropQuality.value != "original":
-					width, height = config.plugins.tmdb.backdropQuality.value.split("x", 1)
-					img = Image.open(backdrop_saved)
-					img = img.convert('RGBA', colors=256)
-					img = img.resize((int(width), int(height)), Image.Resampling.LANCZOS)
-					img.save(backdrop_saved)
-
-				shutil.copy(backdrop_saved, f"{saveFile}.bdp.jpg")
-				self.session.open(MessageBox, _("Backdrop saved!"), type=1, timeout=3)
-				print(f"[TMDB] Backdrop {saveFile}.bdp.jpg created")
-			except Exception:
-				print("[TMDB] Error saving backdrop!")
-
-	def createTXT(self):
-		saveFile = cleanEnd(self.saveFilename)
-		if exists(self.saveFilename):
-			try:
-				with open(f"{saveFile}.txt", "w") as fd:
-					fd.write(self.text)
-				print(f"[TMDB] {saveFile}.txt created")
-				self.session.open(MessageBox, _("Movie description saved!"), type=1, timeout=3)
-			except OSError:
-				print("[TMDB] Error saving TXT file!")
-
-	def deleteEIT(self):
-		eitFile = f"{cleanEnd(self.saveFilename)}.eit"
+	def save_image(self, src, suffix, quality, message):
+		if not (exists(self.save_filename) and exists(src)):
+			return
 		try:
-			remove(eitFile)
-			print(f"[TMDB] {eitFile} deleted")
-			self.session.open(MessageBox, _("EIT file deleted!"), type=1, timeout=3)
-		except OSError:
-			print("[TMDB] Error deleting EIT file!")
+			self.resize_copy(src, self.target(suffix), quality)
+			self.session.open(MessageBox, message, type=MessageBox.TYPE_INFO, timeout=3)
+		except (OSError, ValueError) as err:
+			print(f"[TMDB] Error saving {suffix}: {err}")
+
+	def save_cover(self):
+		if self.cover_name.startswith(TEMP_DIR):
+			self.save_image(self.cover_name, ".jpg", config.plugins.tmdb.coverQuality.value, _("Cover saved!"))
+
+	def save_backdrop(self):
+		self.save_image(self.backdrop_name(), ".bdp.jpg", config.plugins.tmdb.backdropQuality.value, _("Backdrop saved!"))
+
+	def save_all(self):
+		self.create_txt()
+		self.save_cover()
+		self.save_backdrop()
+
+	def create_txt(self):
+		if exists(self.save_filename) and self.text:
+			try:
+				with open(self.target(".txt"), "w") as handle:
+					handle.write(self.text)
+				self.session.open(MessageBox, _("Movie description saved!"), type=MessageBox.TYPE_INFO, timeout=3)
+			except OSError as err:
+				print(f"[TMDB] Error saving TXT file! {err}")
+
+	def delete_eit(self):
+		try:
+			remove(self.target(".eit"))
+			self.session.open(MessageBox, _("EIT file deleted!"), type=MessageBox.TYPE_INFO, timeout=3)
+		except OSError as err:
+			print(f"[TMDB] Error deleting EIT file! {err}")
 
 
-class tmdbScreenPeople(Screen, HelpableScreen, CoverHelper):
-	skin = tmdbScreenPeopleSkin
+# ============================================================================
+# Cast & crew with a detail card
+# ============================================================================
+class TmdbScreenCast(TmdbBase):
+	layout = "TmdbScreenCast"  # built-in skin, see skins.py
+	scroll_widget = "data"
 
-	def __init__(self, session, mname, fid, media, credits=None, info=None):
-		Screen.__init__(self, session)
+	def __init__(self, session, mname, fid, media, *_old_args):  # tmdbScreenPeople callers pass credits, info
+		TmdbBase.__init__(self, session)
 		self.mname = mname
-		self.id = fid
+		self.item_id = str(fid)
 		self.media = media
-		self.movie = self.media == "movie"
-		self.credits = credits
-		self.info = info
-		self.covername = noCoverP
+		self.people = {"cast": [], "crew": []}
+		self.kind = "cast"
+		self.persons = {}
+		self.set_actions({
+			"ok": (self.ok, T_DETAILS),
+			"green": (self.ok, T_DETAILS),
+			"yellow": (self.toggle, f"{T_CAST} / {T_CREW}"),
+		})
+		self["list"] = TmdbList(two_lines=True)
+		for name in ("name", "role", "facts", "data"):
+			self[name] = Label("") if name != "data" else ScrollLabel("")
+		self["key_green"].setText(_("Details"))
+		self["key_yellow"].setText(T_CREW)
+		self.onLayoutFinish.append(self.start)
 
-		HelpableScreen.__init__(self)
-		self["actions"] = HelpableActionMap(self, "TMDbActions",
-			{
-				"ok": (self.ok, _("Show details")),
-				"cancel": (self.cancel, _("Exit")),
-				"down": (self.keyDown, _("Selection down")),
-				"up": (self.keyUp, _("Selection up")),
-				"right": (self.keyRight, _("Page down")),
-				"left": (self.keyLeft, _("Page up")),
-				"red": (self.cancel, _("Exit")),
-				"green": (self.ok, _("Show details")),
-				"blue": (self.keyBlue, _("Setup")),
-				"menu": (self.keyBlue, _("Setup"))
-			}, -1)
+	def start(self):
+		self["hint"].setText(T_SCROLL)
+		self.show_backdrop()
+		self.run_bg(self.fetch, self.got_data, lang())
 
-		self['searchinfo'] = Label(_("TMDB: ") + _("Loading..."))
-		self['key_red'] = Label(_("Exit"))
-		self['key_green'] = Label(_("Details"))
-		self['key_blue'] = Label(_("Setup"))
-		self["key_menu"] = StaticText(_("MENU"))
-		self['list'] = createList()
-		CoverHelper.__init__(self, True)
+	def fetch(self, language):
+		if self.media == MOVIE:
+			return tmdb.Movies(self.item_id).credits(language=language)
+		return tv_credits(self.item_id, language)
 
-		self.onLayoutFinish.append(self.onFinish)
-
-	def onFinish(self):
-		self.showBackdrop()
-		callInThread(self.tmdbSearch)
-
-	def tmdbSearch(self):
-		self.list = []
-		self.seasons_cast = []
-		json_data_cast = []
-		json_data_seasons = []
-		json_data_season = []
-		self.lang = config.plugins.tmdb.lang.value
-		self['searchinfo'].setText(_("TMDB: ") + _("Loading..."))
-		try:
-			if self.credits:
-				json_data_cast = self.credits
-			elif self.movie:
-				json_data_cast = tmdb.Movies(self.id).credits(language=self.lang)
-			else:
-				json_data_cast = tmdb.TV(self.id).credits(language=self.lang)
-		except Exception as e:
-			print("[TMDB][tmdbScreenMovie]2 tmdb read fail", e)
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
+	def got_data(self, data, error):
+		if error or not data:
+			self.fail(error)
 			return
-		if "cast" in json_data_cast and json_data_cast["cast"] is not None:
-			for casts in json_data_cast['cast']:
-				title = date = ""
-				fid = str(casts['id'])
-				title = casts['name'] if casts['character'] == "" else f"{casts['name']} ({casts['character']})"
-				coverPath = casts['profile_path']
-				url_cover = self.imageURL(coverPath)
+		self.people["cast"] = [td.parse_cast(c) for c in data.get("cast", [])]
+		crew = sorted(data.get("crew", []), key=lambda c: (c.get(td.K_DEPARTMENT) != "Directing", c.get(td.K_DEPARTMENT) != td.K_WRITING))
+		self.people["crew"] = [td.parse_crew(c) for c in crew]
+		self.fill()
 
-				if fid != "" or title != "":
-					self.list.append([None, ((title, url_cover, fid, None),)])
-
-			if not self.movie:
-				try:
-					json_data_seasons = self.info if self.info else tmdb.TV(self.id).info(language=self.lang)
-				except Exception as e:
-					print("[TMDB][tmdbScreenMovie]3 tmdb json_data_seasons = tmdb.TV(self.id).info", e)
-					self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-					return
-				if json_data_seasons:
-					total = len(json_data_seasons['seasons'])
-					progress = total > 1
-					if progress:
-						count = 1
-						loading = _("TMDB: ") + _("Loading...")
-					self.list.append([None, (None,)])
-					for season in json_data_seasons['seasons']:
-						if progress:
-							self['searchinfo'].setText(f"{loading} ({count}/{total})")
-							count += 1
-						date = ""
-						seasoncnt = season['season_number']
-						title = season['name']
-						if season['air_date'] is not None:
-							date = f" ({season['air_date'][:7]})"
-						season_cast = []
-						json_data_season = tmdb.TV_Seasons(self.id, seasoncnt).credits(language=self.lang)
-						if json_data_season:
-							title += f" / {len(json_data_season['cast'])}"
-							for casts in json_data_season['cast']:
-								fid = str(casts['id'])
-								name = casts['name'] if casts['character'] == "" else f"{casts['name']} ({casts['character']})"
-								coverPath = casts['profile_path']
-								url_cover = self.imageURL(coverPath)
-								season_cast.append(((f"	{name}", url_cover, fid, None),))
-						coverPath = season['poster_path']
-						url_cover = self.imageURL(coverPath)
-						fid = str(season['id'])
-						self.list.append([False, ((title + date, url_cover, fid, len(self.list)),)])
-						self.seasons_cast.append(season_cast)
-			if self.list:
-				self.setList()
-				self['searchinfo'].setText(self.mname)
-			else:
-				self['searchinfo'].setText(_("TMDB: ") + _("No results found"))
+	def fill(self):
+		items = self.people[self.kind]
+		entries = []
+		for i, person in enumerate(items):
+			role = person["role"]
+			if person["episodes"]:
+				role = f"{role}  ·  {episodes_text(person['episodes'])}" if role else episodes_text(person["episodes"])
+			entries.append((person["name"], i, "", role or person["dept"] or " "))
+		self["list"].set_entries(entries)
+		title = T_CAST if self.kind == "cast" else T_CREW
+		self.set_status(f"{self.mname} - {title} ({len(items)})")
+		self["key_yellow"].setText(T_CREW if self.kind == "cast" else T_CAST)
+		if items:
+			self.selection_changed()
 		else:
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
+			self.show_person(None)
 
-	def setList(self):
-		res = []
-		season = 0
-		for expanded, entry in self.list:
-			res.append(entry)
-			if expanded is not None:
-				if expanded:
-					res += self.seasons_cast[season]
-				season += 1
-		self['list'].setList(res)
-		self.getInfo()
+	def toggle(self):
+		self.kind = "crew" if self.kind == "cast" else "cast"
+		self.fill()
 
-	def getInfo(self):
-		check = self['list'].getCurrent()
-		url_cover = check[1]
-		if url_cover.endswith("None"):
-			self.showCover(noCoverP)
-		else:
-			fid = check[2]
-			if check[3] is None:
-				fileName = f"{tempDir}person-{fid}.jpg"
-			else:
-				fileName = f"{tempDir}{self.media}-{self.id}-{fid}.jpg"
-			if not exists(fileName):
-				self.delayDownload(url_cover, fileName, self.getData, self.dataError)
-			else:
-				self.showCover(fileName)
-		if check[3] is None:
-			state = _("Details")
-		else:
-			state = self.list[check[3]][0] and _("Collapse") or _("Expand")
-		self['key_green'].setText(state)
+	def current(self):
+		cur = self["list"].get_entry()
+		items = self.people[self.kind]
+		return items[cur[1]] if cur and 0 <= cur[1] < len(items) else None
 
-	def getData(self, coverSaved, url_cover):
-		if 'list' in self and url_cover == self['list'].getCurrent()[1]:
-			self.showCover(coverSaved)
+	def selection_changed(self):
+		person = self.current()
+		self.show_person(person)
+		if person:
+			self.later(lambda: self.load_person(person))
 
-	def dataError(self, error, url_cover):
-		print(f"[TMDB] Error: {error}")
-		self.getData(noCoverP, url_cover)
+	def show_person(self, person):
+		if not person:
+			for name in ("name", "role", "facts", "data"):
+				self[name].setText("")
+			self.show_pic("cover", NO_COVER_P)
+			return
+		self["name"].setText(person["name"])
+		role = person["role"]
+		if person["episodes"]:
+			role = f"{role}\n{episodes_text(person['episodes'])}"
+		self["role"].setText(role)
+		cached = self.persons.get(person["id"])
+		self["facts"].setText("\n".join(td.person_facts(cached, labels(), today())) if cached else T_LOADING)
+		self["data"].setText((cached or {}).get("biography") or ("" if cached else T_LOADING) or T_NO_DESCRIPTION)
 
-	def showCover(self, coverName):
-		if not exists(coverName):
-			coverName = noCoverP
+	def load_person(self, person):
+		if self.current() is not person:
+			return
 
-		if exists(coverName):
-			self.decodeCover(coverName)
-		self.covername = coverName
+		def still_selected():
+			return self.current() is person
+		self.fetch_pic("cover", self.image_url(person["profile"], "w342"), f"{TEMP_DIR}person-{person['id']}.jpg", NO_COVER_P, still_selected)
+		if person["id"] not in self.persons:
+			self.run_bg(self.fetch_person, lambda data, err: self.got_person(person, data), person["id"], lang())
+
+	@staticmethod
+	def fetch_person(pid, language):
+		data = tmdb.People(pid).info(language=language, append_to_response="external_ids")
+		if not data.get("biography") and language != "en":
+			data["biography"] = tmdb.People(pid).info(language="en").get("biography", "")
+		return data
+
+	def got_person(self, person, data):
+		self.persons[person["id"]] = data or {}
+		if self.current() is person:
+			self.show_person(person)
 
 	def ok(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			if check[3] is None:
-				fid = check[2]
-				self.session.open(tmdbScreenPerson, self.covername, fid, self.id, self.media)
-			else:
-				self.list[check[3]][0] ^= True
-				self.setList()
-
-	def keyLeft(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].pageUp()
-			self.getInfo()
-
-	def keyRight(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].pageDown()
-			self.getInfo()
-
-	def keyDown(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].down()
-			self.getInfo()
-
-	def keyUp(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].up()
-			self.getInfo()
-
-	def keyBlue(self):
-		self.session.open(tmdbConfigScreen)
-
-	def cancel(self):
-		self.close()
+		person = self.current()
+		if person:
+			self.session.open(TmdbScreenPerson, f"{TEMP_DIR}person-{person['id']}.jpg", person["id"], self.item_id, self.media)
 
 
-class tmdbScreenPerson(Screen, HelpableScreen, CoverHelper):
-	skin = tmdbScreenPersonSkin
+# ============================================================================
+# Person
+# ============================================================================
+class TmdbScreenPerson(TmdbBase):
+	layout = "TmdbScreenPerson"  # built-in skin, see skins.py
+	scroll_widget = "fulldescription"
 
-	def __init__(self, session, coverName, fid, tid, media):
-		Screen.__init__(self, session)
-		self.coverName = coverName
-		self.pid = fid
-		self.id = tid
+	def __init__(self, session, cover_name, fid, tid, media):
+		TmdbBase.__init__(self, session)
+		self.cover_name = cover_name
+		self.pid = str(fid)
+		self.item_id = str(tid)
 		self.media = media
+		self.mname = ""
+		self.credits = None
+		self.set_actions({
+			"ok": (self.show_credits, T_FILMOGRAPHY),
+			"yellow": (self.show_credits, T_FILMOGRAPHY),
+		})
+		self["fulldescription"] = ScrollLabel("")
+		self["data"] = Label("")
+		self["key_yellow"].setText(_("Filmography"))
+		self.onLayoutFinish.append(self.start)
 
-		HelpableScreen.__init__(self)
-		self["actions"] = HelpableActionMap(self, "TMDbActions",
-			{
-				"cancel": (self.cancel, _("Exit")),
-				"up": (self.keyLeft, _("Selection up")),
-				"down": (self.keyRight, _("Selection down")),
-				"left": (self.keyLeft, _("Page up")),
-				"right": (self.keyRight, _("Page down")),
-				"red": (self.cancel, _("Exit")),
-				"yellow": (self.keyYellow, _("List shows as search results")),
-			}, -1)
+	def start(self):
+		self["hint"].setText(T_SCROLL)
+		self.show_backdrop()
+		self.show_pic("cover", self.cover_name, NO_COVER_P)
+		self.run_bg(self.fetch, self.got_data, lang())
 
-		self['searchinfo'] = Label(_("TMDB: ") + _("Loading..."))
-		self['fulldescription'] = ScrollLabel("")
-		self['key_red'] = Label(_("Exit"))
-		self['key_yellow'] = Label(_("List"))
-		CoverHelper.__init__(self, True)
+	def fetch(self, language):
+		data = tmdb.People(self.pid).info(language=language, append_to_response="combined_credits,external_ids")
+		if not (data.get("combined_credits") or {}).get("cast") and language != "en":
+			data["combined_credits"] = tmdb.People(self.pid).combined_credits(language="en")
+		if not data.get("biography") and language != "en":
+			data["biography"] = tmdb.People(self.pid).info(language="en").get("biography", "")
+		return data
 
-		self.onLayoutFinish.append(self.onFinish)
-
-	def onFinish(self):
-		self.showBackdrop()
-		self.showCover(self.coverName)
-		callInThread(self.tmdbSearch)
-
-	def keyLeft(self):
-		self['fulldescription'].pageUp()
-
-	def keyRight(self):
-		self['fulldescription'].pageDown()
-
-	def tmdbSearch(self):
-		self.list = None
-		self.lang = config.plugins.tmdb.lang.value
-		print(f"[TMDB] ID: {self.pid}")
-		self['searchinfo'].setText(_("TMDB: ") + _("Loading..."))
-		try:
-			api = tmdb.People(self.pid)
-			json_data_person = api.info(language=self.lang)
-
-			try:
-				combined = api.combined_credits(language=self.lang)
-				if not combined or "cast" not in combined or not combined["cast"]:
-					combined = api.combined_credits(language="en")
-			except Exception:
-				combined = {"cast": []}
-
-			json_data_person["combined_credits"] = combined
-		except Exception as e:
-			print(f"[TMDB] 4 tmdb.People(self.pid).info {e}")
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-			self['key_yellow'].setText("")
+	def got_data(self, person, error):
+		if error or not person:
+			self.fail(error)
+			self["key_yellow"].setText("")
 			return
-		if json_data_person:
-			self.mname = json_data_person['name']
-
-			birthday = deathday = birthplace = gender = altname = biography = ""
-			if "birthday" in json_data_person and json_data_person['birthday'] is not None:
-				birthday = json_data_person['birthday']
-			if "deathday" in json_data_person and json_data_person['deathday'] is not None:
-				deathday = json_data_person['deathday']
-			if "place_of_birth" in json_data_person and json_data_person['place_of_birth'] is not None:
-				birthplace = json_data_person['place_of_birth']
-			if "gender" in json_data_person:
-				gender = json_data_person['gender']
-				gender = ["", _("Female"), _("Male"), _("Non-binary")][gender]
-			if "also_known_as" in json_data_person and json_data_person["also_known_as"]:
-				altname = f"{_('Known as: ')}{json_data_person['also_known_as'][0]}"
-				if len(json_data_person['also_known_as']) > 1:
-					altname += f", {json_data_person['also_known_as'][1]}"
-
-			if "biography" in json_data_person:
-				biography = json_data_person['biography']
-			if biography == "" and self.lang != "en":
-				json_data_person_en = tmdb.People(self.pid).info(language="en")
-				biography = json_data_person_en.get("biography", biography)
-			info = []
-			age = ""
-			if birthday:
-				born = strptime(birthday, "%Y-%m-%d")
-				stop = strptime(deathday, "%Y-%m-%d") if deathday else localtime()
-				age = stop.tm_year - born.tm_year
-				if stop.tm_mon < born.tm_mon or (stop.tm_mon == born.tm_mon and stop.tm_mday < born.tm_mday):
-					age -= 1
-				age = f" ({age})"
-				info.append(f"{_('Born')}: {birthday}{'' if deathday else age}")
-			if birthplace:
-				info.append(f"{_('Birthplace')}: {birthplace}")
-			if deathday:
-				info.append(f"{_('Died')}: {deathday}{age}")
-			if gender:
-				info.append(f"{_('Gender')}: {gender}")
-			if altname:
-				info.append(altname)
-			if "popularity" in json_data_person:
-				info.append(f"{_('Popularity')}: {json_data_person['popularity']}")
-			data = "\n".join(info)
-			if data and biography:
-				data += "\n\n"
-			data += biography
-			combined = json_data_person.get('combined_credits', {'cast': []})
-			data_movies = []
-			if "cast" in combined:
-				for cast in combined['cast']:
-					if cast['media_type'] == "movie":
-						if "release_date" in cast and cast['release_date']:
-							date = cast['release_date']
-						else:
-							date = "????-??-??"
-						title = cast['title']
-						char = "character" in cast and cast['character']
-						character = f" ({char})" if char else ""
-					else:
-						if "first_credit_air_date" in cast and cast['first_credit_air_date']:
-							date = cast['first_credit_air_date']
-						elif "first_air_date" in cast and cast['first_air_date']:
-							date = cast['first_air_date']
-						else:
-							date = "????-??-??"
-						title = cast['name']
-						extra = []
-						character = "character" in cast and cast['character']
-						if character:
-							extra.append(character)
-						episodes = "episode_count" in cast and cast['episode_count']
-						if episodes:
-							extra.append(ngettext("{n} episode", "{n} episodes", episodes).format(n=episodes))
-						character = f" ({'; '.join(extra)})" if extra else ""
-					datac = f"{date} {title}{character}"
-					data_movies.append((datac, cast))
-
-			data_movies.sort(reverse=True)
-
-			results = [cast for datac, cast in data_movies]
-			data_movies = [datac for datac, cast in data_movies]
-			cast_movies = "\n".join(data_movies)
-			if cast_movies:
-				if data:
-					data += "\n\n"
-				data += f"{highlightText(_('Known acting credits'))}\n{cast_movies}"
-			self['fulldescription'].setText(data)
-			self['searchinfo'].setText(self.mname)
-			if len(results) == 1:
-				self['key_yellow'].setText("")
-			else:
-				self.list = {
-					'results': results,
-					'total_pages': 1
-				}
+		self.mname = person.get("name", "")
+		facts = td.person_facts(person, labels(), today())
+		gender = person.get("gender") or 0
+		if 0 < gender < 4:
+			facts.insert(2, f"{_('Gender')}: {(_('Female'), _('Male'), _('Non-binary'))[gender - 1]}")
+		self["data"].setText("\n".join(facts))
+		aka = person.get("also_known_as") or []
+		filmography = td.person_credits(person, episodes_text)
+		parts = [
+			f"{_('Known as: ')}{', '.join(aka[:3])}" if aka else "",
+			person.get("biography") or T_NO_DESCRIPTION,
+			section(_("Known acting credits"), "\n".join(c[0] for c in filmography)),
+		]
+		self["fulldescription"].setText("\n\n".join(p for p in parts if p))
+		self.set_status(self.mname)
+		if not exists(self.cover_name) and person.get(td.K_PROFILE):
+			self.cover_name = f"{TEMP_DIR}person-{self.pid}.jpg"
+			self.fetch_pic("cover", self.image_url(person[td.K_PROFILE]), self.cover_name, NO_COVER_P)
+		if len(filmography) > 1:
+			self.credits = {td.K_RESULTS: [c[1] for c in filmography], "total_pages": 1}
 		else:
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-			self['key_yellow'].setText("")
+			self["key_yellow"].setText("")
 
-	def showCover(self, coverName):
-		self.decodeCover(coverName)
-
-	def ok(self):
-		self.cancel()
-
-	def keyYellow(self):
-		if isinstance(self.list, dict) and "results" in self.list and self.list["results"]:
-			self.session.open(tmdbScreen, text=self.mname, results=self.list, keepTemp=True)
+	def show_credits(self):
+		if self.credits:
+			self.session.open(TmdbScreen, self.mname, results=self.credits, keep_temp=True, title=f"{_('Filmography')} - {self.mname}")
 		else:
-			self['searchinfo'].setText(_("TMDB: ") + _("No acting credits found"))
+			self.set_status(_("No acting credits found"))
 
-	def cancel(self):
+	def exit(self):
 		self.close(True)
 
 
-class tmdbScreenSeason(Screen, HelpableScreen, CoverHelper):
-	skin = tmdbScreenSeasonSkin
+# ============================================================================
+# Seasons / episodes
+# ============================================================================
+class TmdbScreenSeason(TmdbBase):
+	layout = "TmdbScreenSeason"  # built-in skin, see skins.py
+	scroll_widget = "data"
 
-	def __init__(self, session, mname, fid, media, info):
-		Screen.__init__(self, session)
+	def __init__(self, session, mname, fid, media, info=None):
+		TmdbBase.__init__(self, session)
 		self.mname = mname
-		self.id = fid
+		self.item_id = str(fid)
 		self.media = media
-		self.movie = self.media == "movie"
-		self.info = info
+		self.info = info or {}
+		self.seasons = []
+		self.flat = []
+		self.set_actions({
+			"ok": (self.ok, T_EXPAND_SEASON),
+			"green": (self.ok, T_EXPAND_SEASON),
+			"blue": (self.open_setup, T_SETUP),
+		})
+		self["data"] = ScrollLabel("")
+		self["info"] = Label("")
+		self["key_green"].setText(T_EXPAND)
+		self["key_blue"].setText(T_SETUP)
+		self["list"] = TmdbList()
+		self.onLayoutFinish.append(self.start)
 
-		HelpableScreen.__init__(self)
-		self["actions"] = HelpableActionMap(self, "TMDbActions",
-			{
-				"ok": (self.ok, _("Expand/collapse season")),
-				"cancel": (self.cancel, _("Exit")),
-				"up": (self.keyUp, _("Selection up")),
-				"down": (self.keyDown, _("Selection down")),
-				"prevBouquet": (self.chDown, _("Details down")),
-				"nextBouquet": (self.chUp, _("Details up")),
-				"right": (self.keyRight, _("Page down")),
-				"left": (self.keyLeft, _("Page up")),
-				"red": (self.cancel, _("Exit")),
-				"green": (self.ok, _("Expand/collapse season")),
-				"blue": (self.keyBlue, _("Setup")),
-				"menu": (self.keyBlue, _("Setup"))
-			}, -1)
+	def start(self):
+		self["hint"].setText(T_SCROLL)
+		self.show_backdrop(self.info.get(td.K_BACKDROP))
+		self.run_bg(self.fetch, self.got_data, lang())
 
-		self['searchinfo'] = Label(_("TMDB: ") + _("Loading..."))
-		self['data'] = ScrollLabel("")
-		self['key_red'] = Label(_("Exit"))
-		self['key_green'] = Label(_("Expand"))
-		self['key_blue'] = Label(_("Setup"))
-		self['list'] = createList()
-
-		CoverHelper.__init__(self, True, True)
-		self.flat_list_data = []
-		self.onLayoutFinish.append(self.onFinish)
-
-	def onFinish(self):
-		print(f"[TMDB] Selected: {self.mname}")
-		if self.info and 'backdrop_path' in self.info and self.info['backdrop_path']:
-			url_backdrop = self.imageURL(self.info['backdrop_path'])
-			self.getBackdrop(url_backdrop)
-		else:
-			self.showBackdrop()
-
-		callInThread(self.tmdbSearch)
-
-	def tmdbSearch(self):
-		self.lang = config.plugins.tmdb.lang.value
-		self['searchinfo'].setText(_("TMDB: ") + _("Loading..."))
-		self.list = []
-		self.season_eps = []
-
-		try:
-			json_data_seasons = self.info if self.info else tmdb.TV(self.id).info(language=self.lang)
-		except Exception as e:
-			print(f"[TMDB] 5 tmdb.TV(self.id).info {e}")
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-			return
-
-		if json_data_seasons:
-			total = len(json_data_seasons['seasons'])
-			progress = total > 1
-			if progress:
-				count = 1
-				loading = _("TMDB: ") + _("Loading...")
-			for seasons in json_data_seasons['seasons']:
-				if progress:
-					self['searchinfo'].setText(f"{loading} ({count}/{total})")
-					count += 1
-				print(f"[TMDB] Season: {seasons['season_number']}")
-				fid = str(seasons['id'])
-				season = seasons['season_number']
-
-				try:
-					json_data_episodes = tmdb.TV_Seasons(self.id, season).info(language=self.lang)
-					titledate = str(json_data_episodes['air_date'])[:7]
-					titledate = "" if titledate == "None" else f" ({titledate})"
-					title = f"{json_data_episodes['name']} / {len(json_data_episodes['episodes'])}{titledate}"
-					overview = json_data_episodes['overview']
-					coverPath = json_data_episodes['poster_path']
-					url_cover = self.imageURL(coverPath)
-					self.list.append([False, ((title, url_cover, overview, fid, len(self.list), season, None),)])
-
-					eps = []
-					for names in json_data_episodes['episodes']:
-						fid = str(names['id'])
-						title = str(names['episode_number'])
-						name = names['name']
-						title = f"{title:>6} {name}"
-						overview = names['overview']
-						coverPath = names['still_path']
-						url_cover = self.imageURL(coverPath)
-						if fid != "" or title != "":
-							eps.append(((title, url_cover, overview, fid, None, season, names['episode_number']),))
-					self.season_eps.append(eps)
-				except Exception as e:
-					print(f"[TMDB] Error load season {season}: {e}")
-
-			self.setList()
-			self['searchinfo'].setText(self.mname)
-		else:
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-
-	def setList(self):
-		res = []
-		self.flat_list_data = []
-		season = 0
-
-		for expanded, entry in self.list:
-			res.append(entry)
-			self.flat_list_data.append(entry[0])
-
-			if expanded is not None:
-				if expanded:
-					for ep in self.season_eps[season]:
-						res.append(ep)
-						self.flat_list_data.append(ep[0])
-				season += 1
-
-		self['list'].setList(res)
-		self.getInfo()
-
-	def getInfo(self):
-		try:
-			idx = self['list'].getSelectedIndex()
-			if idx is None or idx < 0 or idx >= len(self.flat_list_data):
-				self.showCover(noCover)
-				return
-			check = self.flat_list_data[idx]
-		except Exception:
-			self.showCover(noCover)
-			return
-
-		url_cover = check[1]
-		overview_text = check[2]
-		fid = check[3]
-		season_idx = check[4]
-		s_num = check[5]
-		ep_num = check[6]
-
-		if (not overview_text or not overview_text.strip()) and self.lang != "en":
+	def fetch(self, language):
+		info = self.info or tmdb.TV(self.item_id).info(language=language)
+		out = []
+		for season in info.get("seasons", []):
+			number = season[td.K_SEASON_NO]
 			try:
-				if ep_num is None:
-					en_data = tmdb.TV_Seasons(self.id, s_num).info(language="en")
-					overview_text = en_data.get('overview', '')
-				else:
-					en_data = tmdb.TV_Episodes(self.id, s_num, ep_num).info(language="en")
-					overview_text = en_data.get('overview', '')
+				data = tmdb.TV_Seasons(self.item_id, number).info(language=language)
+			except Exception as err:  # keep the other seasons
+				print(f"[TMDB] Error load season {number}: {err}")
+				continue
+			data.setdefault(td.K_SEASON_NO, number)
+			out.append(data)
+		return out
 
-				temp_list = list(check)
-				temp_list[2] = overview_text
-				self.flat_list_data[idx] = tuple(temp_list)
-			except Exception as e:
-				print(f"[TMDB] Lazy fallback fetch failed: {e}")
+	@staticmethod
+	def season_entry(season, index):
+		episodes = season.get(td.K_EPISODES, [])
+		month = str(season.get(td.K_AIR_DATE) or "")[:7]
+		head = []
+		if season.get(td.K_AIR_DATE):
+			head.append(f"{_('Aired')}: {td.format_date(season[td.K_AIR_DATE])}")
+		if season.get(td.K_AVERAGE):
+			head.append(f"{_('Rating')}: {season[td.K_AVERAGE]:.1f}")
+		return {"title": f"{season.get('name', '')} / {len(episodes)}{f' ({month})' if month else ''}",
+			"cover": td.image_url(season.get(td.K_POSTER)), "overview": season.get(td.K_OVERVIEW) or "",
+			"id": str(season.get("id")), "index": index, "season": season.get(td.K_SEASON_NO), "episode": None,
+			"head": "  |  ".join(head), "details": "", "expanded": False, "children": []}
 
-		if overview_text and overview_text.strip():
-			self['data'].setText(overview_text)
+	@staticmethod
+	def episode_entry(season, episode):
+		number = season.get(td.K_SEASON_NO, 0)
+		return {"title": f"{episode.get(td.K_EPISODE_NO, 0):>4}  {episode.get('name', '')}",
+			"cover": td.image_url(episode.get("still_path"), "w780"), "overview": episode.get(td.K_OVERVIEW) or "",
+			"id": str(episode.get("id")), "index": None, "season": number, "episode": episode.get(td.K_EPISODE_NO),
+			"head": f"S{number:02d}E{episode.get(td.K_EPISODE_NO, 0):02d}  {episode.get('name', '')}",
+			"details": td.episode_info(episode, labels())}
+
+	def got_data(self, seasons, error):
+		if error or seasons is None:
+			self.fail(error)
+			return
+		self.seasons = []
+		for index, season in enumerate(seasons):
+			entry = self.season_entry(season, index)
+			entry["children"] = [self.episode_entry(season, e) for e in season.get(td.K_EPISODES, [])]
+			self.seasons.append(entry)
+		self.refresh()
+		self.set_status(f"{self.mname} - {T_SEASONS}")
+
+	def refresh(self):
+		index = self["list"].getSelectedIndex() if self["list"].list else 0
+		self.flat = []
+		for season in self.seasons:
+			self.flat.append(season)
+			if season["expanded"]:
+				self.flat += season["children"]
+		self["list"].set_entries([(e["title"], n) for n, e in enumerate(self.flat)], index or 0)
+		self.selection_changed()
+
+	def current(self):
+		cur = self["list"].get_entry()
+		return self.flat[cur[1]] if cur and 0 <= cur[1] < len(self.flat) else None
+
+	def selection_changed(self):
+		entry = self.current()
+		if not entry:
+			return
+		self["info"].setText(entry["head"])
+		self.show_entry_text(entry)
+		if entry["index"] is None:
+			self["key_green"].setText("")
 		else:
-			self['data'].setText(NO_DESCRIPTION)
+			self["key_green"].setText(T_COLLAPSE if entry["expanded"] else T_EXPAND)
+		file_name = f"{TEMP_DIR}{self.media}-{self.item_id}-{entry['id']}.jpg"
+		self.later(lambda: self.fetch_pic("cover", entry["cover"], file_name, NO_COVER, lambda: self.current() is entry))
+		if not entry["overview"] and lang() != "en" and not entry.get("english"):
+			entry["english"] = True
+			self.run_bg(english_info, lambda data, err: self.got_english(entry, data), TV, self.item_id, entry["season"], entry["episode"])
 
-		if season_idx is None:
-			state = ""
-		else:
-			try:
-				state = self.list[int(season_idx)][0] and _("Collapse") or _("Expand")
-			except Exception:
-				state = _("Expand")
+	def got_english(self, entry, data):
+		entry["overview"] = ((data or {}).get(td.K_OVERVIEW) or "").strip()
+		if self.current() is entry:
+			self.show_entry_text(entry)
 
-		self['key_green'].setText(state)
-
-		if not url_cover or url_cover.endswith("None"):
-			self.showCover(noCover)
-		else:
-			fileName = f"{tempDir}{self.media}-{self.id}-{fid}.jpg"
-			if not exists(fileName):
-				self.delayDownload(url_cover, fileName, self.getData, self.dataError)
-			else:
-				self.showCover(fileName)
-
-	def getBackdrop(self, url_backdrop):
-		if url_backdrop and not url_backdrop.endswith("None"):
-			backdrop_saved = self.backdropName()
-			if not exists(backdrop_saved):
-				self.delayDownload(url_backdrop, backdrop_saved, lambda file, link: self.showBackdrop(), lambda err, link: None)
-			else:
-				self.showBackdrop()
-
-	def getData(self, coverSaved, url_cover):
-		try:
-			idx = self['list'].getSelectedIndex()
-			if idx is not None and 0 <= idx < len(self.flat_list_data):
-				if url_cover == self.flat_list_data[idx][1]:
-					self.showCover(coverSaved)
-		except Exception:
-			pass
-
-	def dataError(self, error, url_cover):
-		print(f"[TMDB] Error: {error}")
-		self.getData(noCover, url_cover)
-
-	def showCover(self, coverName):
-		if not exists(coverName):
-			coverName = noCover
-		if exists(coverName):
-			self.decodeCover(coverName)
+	def show_entry_text(self, entry):
+		text = entry["overview"] or T_NO_DESCRIPTION
+		self["data"].setText(f"{entry['details']}\n\n{text}" if entry["details"] else text)
 
 	def ok(self):
-		try:
-			idx = self['list'].getSelectedIndex()
-			if idx is not None and 0 <= idx < len(self.flat_list_data):
-				season_idx = self.flat_list_data[idx][4]
-				if season_idx is not None:
-					self.list[int(season_idx)][0] ^= True
-					self.setList()
-		except Exception as e:
-			print(f"[TMDB] ok error: {e}")
-
-	def keyLeft(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].pageUp()
-			self.getInfo()
-
-	def keyRight(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].pageDown()
-			self.getInfo()
-
-	def keyDown(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].down()
-			self.getInfo()
-
-	def keyUp(self):
-		if self['list'].getSelectedIndex() is not None:
-			self['list'].up()
-			self.getInfo()
-
-	def chDown(self):
-		self['data'].pageDown()
-
-	def chUp(self):
-		self['data'].pageUp()
-
-	def keyBlue(self):
-		self.session.open(tmdbConfigScreen)
-
-	def cancel(self):
-		self.close()
+		entry = self.current()
+		if entry and entry["index"] is not None:
+			entry["expanded"] = not entry["expanded"]
+			self.refresh()
 
 
-class tmdbScreenReviews(Screen, HelpableScreen, CoverHelper):
-	skin = tmdbScreenReviewsSkin
+# ============================================================================
+# Reviews
+# ============================================================================
+class TmdbScreenReviews(TmdbBase):
+	layout = "TmdbScreenReviews"  # built-in skin, see skins.py
+	scroll_widget = "data"
 
 	def __init__(self, session, mname, fid, media):
-		Screen.__init__(self, session)
+		TmdbBase.__init__(self, session, ["listpanel"])
 		self.mname = mname
-		self.id = fid
+		self.item_id = str(fid)
 		self.media = media
-		self.movie = self.media == "movie"
+		self.reviews = []
+		self.set_actions({})
+		self["list"] = TmdbList(two_lines=True)
+		for name in ("author", "rating", "date", "empty"):
+			self[name] = Label("")
+		self["data"] = ScrollLabel("")
+		self.onLayoutFinish.append(self.start)
 
-		HelpableScreen.__init__(self)
-		self["actions"] = HelpableActionMap(self, "TMDbActions",
-			{
-				"cancel": (self.cancel, _("Exit")),
-				"up": (self.keyUp, _("Selection up")),
-				"down": (self.keyDown, _("Selection down")),
-				"prevBouquet": (self.chDown, _("Review down")),
-				"nextBouquet": (self.chUp, _("Review up")),
-				"right": (self.keyRight, _("Page down")),
-				"left": (self.keyLeft, _("Page up")),
-				"red": (self.cancel, _("Exit"))
-			}, -1)
+	def start(self):
+		self["hint"].setText(T_SCROLL)
+		self.show_backdrop()
+		self.set_status(f"{self.mname} - {T_REVIEWS}")
+		self["empty"].setText(T_LOADING)
+		self.run_bg(self.fetch, self.got_data, lang())
 
-		self['searchinfo'] = Label(_("TMDB: ") + _("Loading..."))
-		self['data'] = ScrollLabel("")
-		self['key_red'] = Label(_("Exit"))
-		self['list'] = createList()
+	def fetch(self, language):
+		data = media_api(self.media, self.item_id).reviews(language=language)
+		if not data.get(td.K_RESULTS) and language != "en":
+			data = media_api(self.media, self.item_id).reviews(language="en")
+		return data
 
-		CoverHelper.__init__(self, True)
-		self.onLayoutFinish.append(self.onFinish)
-
-	def onFinish(self):
-		print(f"[TMDB] Selected: {self.mname}")
-		self.showBackdrop()
-		callInThread(self.tmdbSearch)
-
-	def tmdbSearch(self):
-		self.lang = config.plugins.tmdb.lang.value
-		self['searchinfo'].setText(_("TMDB: ") + _("Loading..."))
-		try:
-			api = tmdb.Movies(self.id) if self.movie else tmdb.TV(self.id)
-			json_data_reviews = api.reviews(language=self.lang)
-			if json_data_reviews['total_results'] == 0 and self.lang != "en":
-				json_data_reviews = api.reviews(language="en")
-		except Exception as e:
-			print("[TMDB] 6 api.reviews", e)
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
+	def got_data(self, data, error):
+		if error or data is None:
+			self["empty"].setText("")
+			self.fail(error)
 			return
-		if json_data_reviews:
-			res = []
-			for review in json_data_reviews['results']:
-				author = review['author']
-				rating = review['author_details']['rating']
-				if rating:
-					rating = str(int(rating))
-					if len(rating) == 1:
-						rating = f"  {rating}"
-				else:
-					rating = "	"
-				date = review['created_at'][:10]
-				avatar = review['author_details']['avatar_path']
-				content = review['content']
-				content = sub(r'</?[^>]+>', '', content)
-				title = f"{rating}  {date} {author}"
-				url_cover = self.avatarURL(avatar)
-				res.append(((title, url_cover, content),))
-			self['list'].setList(res)
-			self.getInfo()
-			self['searchinfo'].setText(self.mname)
-			if not res:
-				self['data'].setText(_("No reviews."))
-		else:
-			self['searchinfo'].setText(_("TMDB: ") + _("No results found, or does not respond!"))
-
-	def getInfo(self):
-		check = self['list'].getCurrent()
-		try:
-			url_cover = check[1]
-		except Exception:
-			self.showCover(noCoverP)
+		self.reviews = [td.parse_review(r) for r in data.get(td.K_RESULTS, [])]
+		self.reviews.sort(key=lambda r: r["date"][-4:] + r["date"][3:5] + r["date"][:2], reverse=True)
+		self.set_status(f"{self.mname} - {T_REVIEWS} ({len(self.reviews)})")
+		if not self.reviews:
+			self.show_empty()
 			return
-		self['data'].setText(check[2])
-		if url_cover.endswith("None"):
-			self.showCover(noCoverP)
+		self["empty"].setText("")
+		self["list"].set_entries([(r["author"], i, r["rating"], r["date"]) for i, r in enumerate(self.reviews)])
+		self.selection_changed()
+
+	def show_empty(self):
+		for name in ("list", "cover", "listpanel"):
+			if self.has_widget(name):
+				self[name].hide()
+		self["empty"].setText(_("No reviews for %s yet.\n\nTMDB reviews are written by its users, mostly in English.") % self.mname)
+
+	def current(self):
+		cur = self["list"].get_entry()
+		return self.reviews[cur[1]] if cur and 0 <= cur[1] < len(self.reviews) else None
+
+	def selection_changed(self):
+		review = self.current()
+		if not review:
+			return
+		self["author"].setText(review["author"])
+		self["rating"].setText(f"{T_RATING} {review['rating']}" if review["rating"] else _("No rating"))
+		self["date"].setText(review["date"])
+		self["data"].setText(review["content"])
+		avatar = review["avatar"]
+		file_name = f"{TEMP_DIR}avatar-{basename(avatar) or 'none'}"
+		self.later(lambda: self.fetch_pic("cover", avatar, file_name, NO_COVER_P, lambda: self.current() is review))
+
+
+# ============================================================================
+# Trailers / videos
+# ============================================================================
+class TmdbScreenTrailers(TmdbBase):
+	layout = "TmdbScreenTrailers"  # built-in skin, see skins.py
+	scroll_widget = None  # "data" is a plain Label: CH+/- has nothing to scroll
+
+	def __init__(self, session, mname, fid, media, videos=None, imdb_id=None):
+		TmdbBase.__init__(self, session, ["play"])
+		self.imdb_id = imdb_id
+		self.mname = mname
+		self.item_id = str(fid)
+		self.media = media
+		self.videos = videos or []
+		self.set_actions({
+			"ok": (self.play, T_PLAY),
+			"green": (self.play, T_PLAY),
+			"play": (self.play, T_PLAY),
+		})
+		self["list"] = TmdbList(two_lines=True)
+		for name in ("name", "meta", "data"):
+			self[name] = Label("")
+		self["key_green"].setText(_("Play"))
+		self.onLayoutFinish.append(self.start)
+
+	def start(self):
+		self.show_backdrop()
+		self.set_status(f"{self.mname} - {T_TRAILERS}")
+		if self.videos:
+			self.fill()
 		else:
-			fileName = f"{tempDir}avatar-{basename(url_cover)}"
-			if not exists(fileName):
-				self.delayDownload(url_cover, fileName, self.getData, self.dataError)
+			self.run_bg(self.fetch, self.got_data, lang())
+
+	def fetch(self, language):
+		return all_videos(self.media, self.item_id, self.imdb_id, language)
+
+	def got_data(self, videos, error):
+		if error or videos is None:
+			self.fail(error)
+			return
+		self.videos = videos
+		self.fill()
+
+	def fill(self):
+		self.set_status(f"{self.mname} - {T_TRAILERS} ({len(self.videos)})")
+		self["hint"].setText("")
+		if not self.videos:
+			self["name"].setText(_("No trailer available."))
+			self.show_pic("play", None)
+			self.show_pic("cover", NO_COVER)
+			return
+		entries = [(v["name"], i, "IMDb" if v.get("source") == "imdb" else v["lang"], " · ".join(x for x in (video_kind(v), v["date"] or v["size"]) if x))
+			for i, v in enumerate(self.videos)]
+		self["list"].set_entries(entries)
+		self.selection_changed()
+
+	def current(self):
+		cur = self["list"].get_entry()
+		return self.videos[cur[1]] if cur and 0 <= cur[1] < len(self.videos) else None
+
+	def selection_changed(self):
+		video = self.current()
+		if not video:
+			return
+		self["name"].setText(video["name"])
+		official = _("Official") if video["official"] else ""
+		self["meta"].setText("  ·  ".join(x for x in (video_kind(video), video["lang"], video["size"], official) if x))
+		source = "IMDb" if video.get("source") == "imdb" else "YouTube"
+		self["data"].setText(f"{_('Published')}: {video['date']}\n{source}" if video["date"] else source)
+		self.later(lambda: self.fetch_pic("cover", video_thumbs(video), video_thumb_file(video), NO_COVER, lambda: self.current() is video))
+
+	def play(self):
+		video = self.current()
+		if video:
+			self.play_video(video, f"{self.mname} - {video['name']}")
+
+
+# ============================================================================
+# Image gallery
+# ============================================================================
+class TmdbScreenGallery(TmdbBase):
+	layout = "TmdbScreenGallery"  # built-in skin, see skins.py
+	KINDS = ("backdrops", "posters", "logos")
+
+	def __init__(self, session, mname, fid, media):
+		TmdbBase.__init__(self, session, [f"thumb{i}" for i in range(THUMB_SLOTS)])
+		self.mname = mname
+		self.item_id = str(fid)
+		self.media = media
+		self.images = {}
+		self.kind = "backdrops"
+		self.index = 0
+		self.set_actions({
+			"left": (self.prev_image, T_PREV_IMAGE),
+			"right": (self.next_image, T_NEXT_IMAGE),
+			"up": (self.prev_image, T_PREV_IMAGE),
+			"down": (self.next_image, T_NEXT_IMAGE),
+			"ok": (self.next_image, T_NEXT_IMAGE),
+			"nextBouquet": (self.jump_back, _("Back 9 images")),
+			"prevBouquet": (self.jump_forward, _("Forward 9 images")),
+			"green": (self.next_kind, T_KINDS),
+			"yellow": (self.prev_kind, T_KINDS),
+		})
+		self["info"] = Label("")
+		self.names = {"backdrops": _("Backdrops"), "posters": _("Posters"), "logos": _("Logos")}
+		self.onLayoutFinish.append(self.start)
+
+	def start(self):
+		self["hint"].setText(_("< >: image   CH+/-: 9 images"))
+		self.set_status(f"{self.mname} - {T_IMAGES}")
+		self.show_backdrop()
+		self.run_bg(self.fetch, self.got_data, lang())
+
+	def fetch(self, language):
+		return media_api(self.media, self.item_id).images(include_image_language=f"{language},en,null")
+
+	def got_data(self, data, error):
+		if error or data is None:
+			self.fail(error)
+			return
+		self.images = td.parse_images(data)
+		self.kind = next((k for k in self.KINDS if self.images.get(k)), "backdrops")
+		self.show_current()
+
+	def kind_items(self):
+		return self.images.get(self.kind, [])
+
+	def show_current(self):
+		items = self.kind_items()
+		position = self.KINDS.index(self.kind)
+		self["key_green"].setText(self.names[self.KINDS[(position + 1) % len(self.KINDS)]])  # green: next_kind
+		self["key_yellow"].setText(self.names[self.KINDS[(position - 1) % len(self.KINDS)]])  # yellow: prev_kind
+		if not items:
+			self["info"].setText(_("No images."))
+			self.show_pic("cover", None)
+			self.show_thumbs()
+			return
+		self.index %= len(items)
+		image = items[self.index]
+		lang_text = image["lang"] or "-"
+		self["info"].setText(f"{self.names[self.kind]}  {self.index + 1}/{len(items)}   |   {image['width']} x {image['height']}   |   {_('Language:')} {lang_text}   |   {T_RATING} {image['vote']:.1f}")
+		# downloads only when the key is released: a held LEFT/RIGHT must not queue hundreds of jobs
+		self.later(self.load_current, 250)
+
+	def image_at(self, pos):
+		items = self.kind_items()
+		return items[pos] if 0 <= pos < len(items) else None
+
+	def load_current(self):
+		image = self.image_at(self.index)
+		if image:
+			size = {"backdrops": "w1280", "logos": "w500"}.get(self.kind, "w780")  # logos: w500 is the largest fixed size
+			name = f"{TEMP_DIR}img-{size}-{basename(image['path'])}"
+			self.fetch_pic("cover", td.image_url(image["path"], size), name, None, lambda: self.image_at(self.index) is image)
+		self.show_thumbs()
+
+	def show_thumbs(self):
+		half = THUMB_SLOTS // 2
+		size = "w300" if self.kind == "backdrops" else "w185"
+		for slot in range(THUMB_SLOTS):
+			widget = f"thumb{slot}"
+			image = self.image_at(self.index + slot - half)
+			if image:
+				path = image["path"]
+				# check: the strip may have moved on while the thumbnail was loading
+				self.fetch_pic(widget, td.image_url(path, size), f"{TEMP_DIR}img-{size}-{basename(path)}", None,
+					lambda slot=slot, image=image: self.image_at(self.index + slot - half) is image)
 			else:
-				self.showCover(fileName)
+				self.show_pic(widget, None)
 
-	def getData(self, coverSaved, url_cover):
-		if 'list' in self and url_cover == self['list'].getCurrent()[1]:
-			self.showCover(coverSaved)
+	def step(self, delta):
+		if self.kind_items():
+			self.index = max(0, min(len(self.kind_items()) - 1, self.index + delta))
+			self.show_current()
 
-	def dataError(self, error, url_cover):
-		print(f"[TMDB] Error: {error}")
-		self.getData(noCoverP, url_cover)
+	def next_image(self):
+		self.step(1)
 
-	def showCover(self, coverName):
-		if not exists(coverName):
-			coverName = noCoverP
-		if exists(coverName):
-			self.decodeCover(coverName)
+	def prev_image(self):
+		self.step(-1)
 
-	def keyLeft(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].pageUp()
-			self.getInfo()
+	def jump_forward(self):
+		self.step(THUMB_SLOTS)
 
-	def keyRight(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].pageDown()
-			self.getInfo()
+	def jump_back(self):
+		self.step(-THUMB_SLOTS)
 
-	def keyDown(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].down()
-			self.getInfo()
+	def switch_kind(self, delta):
+		position = self.KINDS.index(self.kind)
+		self.kind = self.KINDS[(position + delta) % len(self.KINDS)]
+		self.index = 0
+		self.show_current()
 
-	def keyUp(self):
-		check = self['list'].getCurrent()
-		if check is not None:
-			self['list'].up()
-			self.getInfo()
+	def next_kind(self):
+		self.switch_kind(1)
 
-	def chDown(self):
-		self['data'].pageDown()
+	def prev_kind(self):
+		self.switch_kind(-1)
 
-	def chUp(self):
-		self['data'].pageUp()
 
-	def cancel(self):
-		self.close()
+# backwards compatible names (other plugins import these)
+tmdbScreen = TmdbScreen
+tmdbScreenMovie = TmdbScreenMovie
+tmdbScreenPeople = TmdbScreenCast
+tmdbScreenPerson = TmdbScreenPerson
+tmdbScreenSeason = TmdbScreenSeason
+tmdbScreenReviews = TmdbScreenReviews
+tmdbConfigScreen = TmdbConfigScreen

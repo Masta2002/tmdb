@@ -16,78 +16,120 @@ from Plugins.Plugin import PluginDescriptor
 from Components.config import ConfigSubsection, ConfigSelection, ConfigYesNo, ConfigText, config
 
 from .__init__ import _
-from . import tmdb
+
+PLUGIN_NAME = "TMDB"
+SEARCH_TITLE = _("TMDB search")
+LOG = "[TMDB]"
+
+LANGUAGES = [
+	("de", "Deutsch"), ("el", "Ελληνικά"), ("en", "English"), ("es", "Español"),
+	("fi", "Suomi"), ("fr", "Français"), ("it", "Italiano"), ("nl", "Nederlands"),
+	("pl", "Polski"), ("pt", "Português"), ("ru", "Русский"), ("tr", "Türkçe")
+]
+REGIONS = ["AT", "BE", "CH", "DE", "ES", "FI", "FR", "GB", "GR", "IT", "NL", "PL", "PT", "RU", "TR", "US"]
+LANG_REGION = {"de": "DE", "it": "IT", "en": "GB", "fr": "FR", "es": "ES", "nl": "NL", "pl": "PL",
+	"fi": "FI", "ru": "RU", "pt": "PT", "tr": "TR", "el": "GR"}
 
 
-pname = "TMDB"
-pdesc = _("Show movie details from TMDB")
-pversion = "1.0.6"
-pdate = "20261220"
+def box_locale():
+	"""-> (language, region) of the receiver, e.g. ('it', 'IT')."""
+	try:
+		from Components.Language import language
+		code = language.getLanguage()
+	except (ImportError, AttributeError):
+		code = "en_US"
+	return code[:2], code[3:5].upper()
 
-LANGUAGES = ["de", "el", "en", "es", "fi", "fr", "it", "nl", "pl", "pt", "ru", "tr"]
-try:
-	from Components.Language import language
-	defaultLang = language.getLanguage()[:2]
-except (ImportError, AttributeError):
-	defaultLang = "en"
-if defaultLang not in LANGUAGES:
-	defaultLang = "en"
+
+BOX_LANG, BOX_REGION = box_locale()
+DEFAULT_LANG = BOX_LANG if BOX_LANG in [x[0] for x in LANGUAGES] else "en"
+DEFAULT_REGION = BOX_REGION if BOX_REGION in REGIONS else LANG_REGION.get(DEFAULT_LANG, "US")
 
 config.plugins.tmdb = ConfigSubsection()
-config.plugins.tmdb.themoviedb_coversize = ConfigSelection(default="w185", choices=["w92", "w185", "w500", "original"])
-config.plugins.tmdb.lang = ConfigSelection(default=defaultLang, choices=LANGUAGES)
+config.plugins.tmdb.themoviedb_coversize = ConfigSelection(default="w500", choices=["w185", "w342", "w500", "w780", "original"])
+config.plugins.tmdb.lang = ConfigSelection(default=DEFAULT_LANG, choices=LANGUAGES)
+config.plugins.tmdb.region = ConfigSelection(default=DEFAULT_REGION, choices=REGIONS)
 config.plugins.tmdb.firsthit = ConfigYesNo(default=True)
 config.plugins.tmdb.keyyellow = ConfigYesNo(default=True)
+config.plugins.tmdb.backdrop = ConfigYesNo(default=True)
+config.plugins.tmdb.castpics = ConfigYesNo(default=True)
+config.plugins.tmdb.adult = ConfigYesNo(default=False)
 config.plugins.tmdb.backdropQuality = ConfigSelection(default="1280x720", choices=["300x169", "780x439", "1280x720", "1920x1080", "original"])
 config.plugins.tmdb.coverQuality = ConfigSelection(default="500x750", choices=["185x280", "342x513", "500x750", "780x1170", "original"])
 config.plugins.tmdb.cert = ConfigYesNo(default=True)
-config.plugins.tmdb.apiKey = ConfigText(default='intern')
+config.plugins.tmdb.apiKey = ConfigText(default="intern", fixed_size=False)
+
+
+def load_module(session):
+	try:
+		from . import tmdb  # lazy import: keeps enigma2 start-up fast and survives a missing dependency
+		return tmdb
+	except (ImportError, OSError) as err:  # OSError: the skin panels could not be written to /tmp
+		print(f"{LOG} import error: {err}")
+		from Screens.MessageBox import MessageBox
+		session.open(MessageBox, _("TMDB: missing dependency (%s).\nInstall it with:\nopkg update && opkg install python3-requests python3-pillow") % err, MessageBox.TYPE_ERROR)
+		return None
+
+
+def open_search(session, *args, **kwargs):
+	module = load_module(session)
+	if module:
+		session.open(module.TmdbScreen, *args, **kwargs)
 
 
 def movielist(session, service, **kwargs):
-	serviceHandler = eServiceCenter.getInstance()
-	info = serviceHandler.info(service)
+	info = eServiceCenter.getInstance().info(service)
 	path = service.getPath()
 	if path.endswith("/"):
-		eventName = path[:-1].split('/')[-1]
+		name = path[:-1].split('/')[-1]
 		path = ""
 	else:
-		eventName = info.getName(service)
-	print("[TMDB] eventName", eventName)
-	print("[TMDB] path", path)
-	session.open(tmdb.tmdbScreen, eventName, path)
+		name = info and info.getName(service) or path.split("/")[-1]
+	print(f"{LOG} movielist '{name}' path {path}")
+	open_search(session, name, path)
 
 
-def eventinfo(session, eventName="", **kwargs):
-	if not eventName:
-		s = session.nav.getCurrentService()
-		if s:
-			info = s.info()
-			event = info.getEvent(0)  # 0 = now, 1 = next
-			eventName = event and event.getEventName() or ''
-	print("[TMDB] eventName", eventName)
-	session.open(tmdb.tmdbScreen, eventName)
+def current_event_name(session):
+	service = session.nav.getCurrentService()
+	info = service and service.info()
+	event = info and info.getEvent(0)  # 0 = now, 1 = next
+	return event and event.getEventName() or ""
 
 
-def channelSelectionContextMenu(session, service=None, *args, **kwargs):
+def eventinfo(session, **kwargs):
+	name = kwargs.get("eventName") or current_event_name(session)
+	print(f"{LOG} eventinfo '{name}'")
+	open_search(session, name)
+
+
+def channel_context_menu(session, service=None, *args, **kwargs):
+	name = ""
 	try:
-		info = eServiceCenter.getInstance().info(service)
-		event = info.getEvent(service)
-		eventName = event and event.getEventName() or ''
-		session.open(tmdb.tmdbScreen, eventName)
-	except Exception as e:
-		print(f"[TMDB] Error: channelSelectionContextMenu {e}")
+		event = eServiceCenter.getInstance().info(service).getEvent(service)
+		name = event and event.getEventName() or ""
+	except Exception as err:  # no service / no event info (SWIG raises TypeError too)
+		print(f"{LOG} channel_context_menu {err}")
+	open_search(session, name)
+
+
+def main(session, **kwargs):
+	open_search(session, "", browse=True)
 
 
 def setup(session, **kwargs):
-	session.open(tmdb.tmdbConfigScreen)
+	module = load_module(session)
+	if module:
+		session.open(module.TmdbConfigScreen)
 
 
-def Plugins(**kwargs):
-	pList = [
-			PluginDescriptor(name="TMDB", description=_("TMDB search"), where=PluginDescriptor.WHERE_MOVIELIST, fnc=movielist, needsRestart=False),
-			PluginDescriptor(name=_("TMDB search"), description=_("TMDB search"), where=PluginDescriptor.WHERE_CHANNEL_CONTEXT_MENU, needsRestart=False, fnc=channelSelectionContextMenu),
-			PluginDescriptor(name=_("TMDB search"), description=_("The Movie Database gives detailed information about the selected program or movie."), where=PluginDescriptor.WHERE_EVENTINFO, fnc=eventinfo, needsRestart=False),
-			PluginDescriptor(name=_("TMDB settings"), description=_("Settings for The Movie Database."), icon="tmdb.png", where=PluginDescriptor.WHERE_PLUGINMENU, fnc=setup, needsRestart=False)
-			]
-	return pList
+def plugin_descriptors(**kwargs):
+	return [
+		PluginDescriptor(name=PLUGIN_NAME, description=SEARCH_TITLE, where=PluginDescriptor.WHERE_MOVIELIST, fnc=movielist, needsRestart=False),
+		PluginDescriptor(name=SEARCH_TITLE, description=SEARCH_TITLE, where=PluginDescriptor.WHERE_CHANNEL_CONTEXT_MENU, fnc=channel_context_menu, needsRestart=False),
+		PluginDescriptor(name=SEARCH_TITLE, description=_("The Movie Database gives detailed information about the selected program or movie."), where=PluginDescriptor.WHERE_EVENTINFO, fnc=eventinfo, needsRestart=False),
+		PluginDescriptor(name=PLUGIN_NAME, description=_("The Movie Database: search, trending, cinema, series"), icon="tmdb.png", where=[PluginDescriptor.WHERE_PLUGINMENU, PluginDescriptor.WHERE_EXTENSIONSMENU], fnc=main, needsRestart=False),
+		PluginDescriptor(name=_("TMDB settings"), description=_("Settings for The Movie Database."), icon="tmdb.png", where=PluginDescriptor.WHERE_PLUGINMENU, fnc=setup, needsRestart=False),
+	]
+
+
+Plugins = plugin_descriptors  # entry point name required by enigma2

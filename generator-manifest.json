@@ -10,9 +10,9 @@
   "package_name": "enigma2-plugin-extensions-tmdb",
   "plugin_src_rel": "tmdb",
   "python_package": "tmdb",
-  "rdepends_recipe": "python3-json python3-requests python3-tmdbsimple",
+  "rdepends_recipe": "python3-json python3-requests python3-pillow python3-tmdbsimple",
   "replaces": "",
   "repo_name": "tmdb",
-  "rrecommends": "",
+  "rrecommends": "python3-yt-dlp",
   "rreplaces": ""
 }
