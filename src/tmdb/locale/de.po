@@ -10,6 +10,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.3.2\n"
 "X-Poedit-KeywordsList: _;gettext;gettext_noop\n"
 "X-Poedit-Basepath: .\n"
@@ -17,246 +18,244 @@ msgstr ""
 "X-Poedit-SearchPath-0: C:/Users/michael/Desktop/Plugins/Plugin tmdb/tmdb\n"
 
 msgid "'intern' uses the built-in key. You can enter your own v3 API key or v4 read access token from themoviedb.org"
-msgstr ""
+msgstr "'intern' nutzt den eingebauten Schlüssel. Alternativ kann ein eigener v3-API-Schlüssel oder v4-Lesezugriffs-Token von themoviedb.org eingetragen werden"
 
 msgid "< >: image   CH+/-: 9 images"
-msgstr ""
+msgstr "< >: Bild   CH+/-: 9 Bilder"
 
 msgid "Aired"
-msgstr ""
+msgstr "Ausgestrahlt"
 
 msgid "Author"
-msgstr ""
+msgstr "Autor"
 
 msgid "Author:"
 msgstr "Autor:"
 
 msgid "Back 9 images"
-msgstr ""
+msgstr "9 Bilder zurück"
 
 msgid "Backdrop Resolution:"
-msgstr "Backdrop Auflösung:"
+msgstr "Auflösung gespeichertes Hintergrundbild:"
 
 msgid "Backdrop saved!"
-msgstr "Backdrop gespeichert!"
+msgstr "Hintergrundbild gespeichert!"
 
 msgid "Backdrops"
-msgstr ""
+msgstr "Hintergrundbilder"
 
 msgid "Backdrops / posters / logos"
-msgstr ""
+msgstr "Hintergrundbilder / Poster / Logos"
 
 msgid "Behind the scenes"
-msgstr ""
+msgstr "Hinter den Kulissen"
 
 msgid "Best rated movies"
 msgstr "Am besten bewertete Filme"
 
 msgid "Best rated series"
-msgstr ""
+msgstr "Am besten bewertete Serien"
 
 msgid "Birthplace"
-msgstr ""
+msgstr "Geburtsort"
 
 msgid "Bloopers"
-msgstr ""
+msgstr "Outtakes"
 
 msgid "Born"
-msgstr ""
+msgstr "Geboren"
 
 msgid "Budget"
-msgstr ""
+msgstr "Budget"
 
 msgid "CH+/-  < >: page   MENU: setup"
-msgstr ""
+msgstr "CH+/-  < >: Seite   MENU: Einstellungen"
 
 msgid "CH+/-: scroll text"
-msgstr ""
+msgstr "CH+/-: Text blättern"
 
 msgid "Canceled"
-msgstr ""
+msgstr "Abgesetzt"
 
 msgid "Cast"
-msgstr ""
+msgstr "Besetzung"
 
-#, fuzzy
 msgid "Check SSL certificate"
-msgstr "Prüfe SSL Zertifikat:"
+msgstr "SSL-Zertifikat der Server prüfen"
 
 msgid "Check SSL certificate:"
-msgstr "Prüfe SSL Zertifikat:"
+msgstr "SSL-Zertifikat prüfen:"
 
 msgid "Choose a movie list"
-msgstr ""
+msgstr "Liste auswählen"
 
 msgid "Clip"
-msgstr ""
+msgstr "Clip"
 
 msgid "Collapse"
-msgstr ""
+msgstr "Zuklappen"
 
 msgid "Collection"
-msgstr ""
+msgstr "Filmreihe"
 
 msgid "Countries:"
 msgstr "Länder:"
 
 msgid "Country (age rating / streaming):"
-msgstr ""
+msgstr "Land (Altersfreigabe / Streaming):"
 
 msgid "Country used for the age rating, the local release date and the streaming providers"
-msgstr ""
+msgstr "Land für die Altersfreigabe, das lokale Erscheinungsdatum und die Streaming-Anbieter"
 
 msgid "Cover Resolution:"
-msgstr "Cover Auflösung:"
+msgstr "Auflösung gespeichertes Cover:"
 
-#, fuzzy
 msgid "Cover and Backdrop Resolution"
-msgstr "Cover und Backdrop Auflösung:"
+msgstr "Auflösung der angezeigten Cover und Hintergrundbilder"
 
 msgid "Cover and Backdrop Resolution:"
-msgstr "Cover und Backdrop Auflösung:"
+msgstr "Auflösung Cover und Hintergrund (Anzeige):"
 
 msgid "Cover saved!"
 msgstr "Cover gespeichert!"
 
 msgid "Created by:"
-msgstr ""
+msgstr "Idee:"
 
 msgid "Crew"
-msgstr ""
+msgstr "Stab"
 
 msgid "Current movies in cinemas"
-msgstr "Aktuelle Filme im Kino"
+msgstr "Aktuell im Kino"
 
 msgid "Delete movie EIT file"
-msgstr "Lösche EIT Datei"
+msgstr "EIT-Datei des Films löschen"
 
 msgid "Details"
 msgstr "Details"
 
 msgid "Died"
-msgstr ""
+msgstr "Gestorben"
 
 msgid "Director"
-msgstr ""
+msgstr "Regie"
 
 msgid "Director:"
 msgstr "Regie:"
 
 msgid "Download and show the background image (disable on slow boxes)"
-msgstr ""
+msgstr "Hintergrundbild laden und anzeigen (auf langsamen Boxen abschalten)"
 
 msgid "EIT file deleted!"
-msgstr "EIT Datei gelöscht!"
+msgstr "EIT-Datei gelöscht!"
 
 msgid "Edit search"
-msgstr "Bearbeite Suche"
+msgstr "Suche bearbeiten"
 
 msgid "Ended"
-msgstr ""
+msgstr "Beendet"
 
 msgid "Episodes"
-msgstr ""
+msgstr "Folgen"
 
 msgid "Exit"
 msgstr "Verlassen"
 
 msgid "Expand"
-msgstr ""
+msgstr "Aufklappen"
 
 msgid "Expand/collapse season"
-msgstr ""
+msgstr "Staffel auf-/zuklappen"
 
 msgid "Featurette"
-msgstr ""
+msgstr "Featurette"
 
 msgid "Female"
-msgstr ""
+msgstr "weiblich"
 
 msgid "Filmography"
-msgstr ""
+msgstr "Filmografie"
 
 msgid "Forward 9 images"
-msgstr ""
+msgstr "9 Bilder vor"
 
 msgid "Gender"
-msgstr ""
+msgstr "Geschlecht"
 
 msgid "Genre:"
 msgstr "Genre:"
 
 msgid "Guest stars"
-msgstr ""
+msgstr "Gaststars"
 
 msgid "INFO: reviews   3: images   5: more"
-msgstr ""
+msgstr "INFO: Rezensionen   3: Bilder   5: mehr"
 
 msgid "Images"
-msgstr ""
+msgstr "Bilder"
 
 msgid "In production"
-msgstr ""
+msgstr "In Produktion"
 
 msgid "Include adult content"
-msgstr ""
+msgstr "Inhalte für Erwachsene"
 
 msgid "Include adult content in the search results"
-msgstr ""
+msgstr "Inhalte für Erwachsene in den Suchergebnissen anzeigen"
 
 msgid "Info:"
-msgstr ""
+msgstr "Info:"
 
 msgid "Interview"
-msgstr ""
+msgstr "Interview"
 
 msgid "Keywords"
-msgstr ""
+msgstr "Schlagwörter"
 
 msgid "Known acting credits"
-msgstr ""
+msgstr "Bekannte Rollen"
 
 msgid "Known as: "
-msgstr ""
+msgstr "Auch bekannt als: "
 
 msgid "Known for"
-msgstr ""
+msgstr "Bekannt für"
 
 msgid "Known for:"
-msgstr ""
+msgstr "Bekannt für:"
 
 msgid "Language used for titles, descriptions and trailers"
-msgstr ""
+msgstr "Sprache für Titel, Beschreibungen und Trailer"
 
 msgid "Language:"
 msgstr "Sprache:"
 
 msgid "Last episode"
-msgstr ""
+msgstr "Letzte Folge"
 
 msgid "List shows as search results"
-msgstr ""
+msgstr "Filmografie als Suchergebnisse anzeigen"
 
 msgid "Lists"
-msgstr ""
+msgstr "Listen"
 
 msgid "Loading trailer..."
-msgstr ""
+msgstr "Lade Trailer ..."
 
 msgid "Loading..."
 msgstr "Lade ..."
 
 msgid "Logos"
-msgstr ""
+msgstr "Logos"
 
 msgid "MENU"
-msgstr ""
+msgstr "MENU"
 
 msgid "Male"
-msgstr ""
+msgstr "männlich"
 
 msgid "More"
-msgstr ""
+msgstr "Mehr"
 
 msgid "Movie"
 msgstr "Film"
@@ -265,44 +264,41 @@ msgid "Movie description saved!"
 msgstr "Filmbeschreibung gespeichert!"
 
 msgid "Network:"
-msgstr ""
+msgstr "Sender:"
 
 msgid "Next episode"
-msgstr ""
+msgstr "Nächste Folge"
 
 msgid "Next image"
-msgstr ""
+msgstr "Nächstes Bild"
 
 msgid "Next list page / overview down"
-msgstr ""
+msgstr "Nächste Listenseite / Beschreibung runter"
 
 msgid "Next result page"
-msgstr ""
+msgstr "Nächste Ergebnisseite"
 
-#, fuzzy
 msgid "No acting credits found"
-msgstr "Keine Ergebnisse für %s"
+msgstr "Keine Rollen gefunden"
 
-#, fuzzy
 msgid "No description available."
-msgstr "Filmbeschreibung gespeichert!"
+msgstr "Keine Beschreibung verfügbar."
 
 msgid "No images."
-msgstr ""
+msgstr "Keine Bilder."
 
 msgid "No rating"
-msgstr ""
+msgstr "Keine Bewertung"
 
 #, python-format
 msgid "No results for %s"
 msgstr "Keine Ergebnisse für %s"
 
-#, fuzzy
 msgid "No results found"
-msgstr "Keine Ergebnisse für %s"
+msgstr "Keine Ergebnisse gefunden"
 
 msgid "No results found, or does not respond!"
-msgstr "Keine Ergebnisse, oder keine Antwort!"
+msgstr "Keine Ergebnisse gefunden oder TMDB antwortet nicht!"
 
 #, python-format
 msgid ""
@@ -310,24 +306,27 @@ msgid ""
 "\n"
 "TMDB reviews are written by its users, mostly in English."
 msgstr ""
+"Noch keine Rezensionen zu %s.\n"
+"\n"
+"Die Rezensionen auf TMDB schreiben die Nutzer, meist auf Englisch."
 
 msgid "No trailer available."
-msgstr ""
+msgstr "Kein Trailer verfügbar."
 
 msgid "Non-binary"
-msgstr ""
+msgstr "nicht-binär"
 
 msgid "Official"
-msgstr ""
+msgstr "Offiziell"
 
 msgid "Open the details directly when the search finds only one result"
-msgstr ""
+msgstr "Findet die Suche nur einen Treffer, werden die Details direkt geöffnet"
 
 msgid "Opening credits"
-msgstr ""
+msgstr "Vorspann"
 
 msgid "Original title:"
-msgstr ""
+msgstr "Originaltitel:"
 
 msgid "Page down"
 msgstr "Seite runter"
@@ -336,114 +335,114 @@ msgid "Page up"
 msgstr "Seite hoch"
 
 msgid "Person"
-msgstr ""
+msgstr "Person"
 
 msgid "Pilot"
-msgstr ""
+msgstr "Pilotfolge"
 
 msgid "Planned"
-msgstr ""
+msgstr "Geplant"
 
 msgid "Play"
-msgstr ""
+msgstr "Abspielen"
 
 msgid "Popular movies"
 msgstr "Beliebte Filme"
 
 msgid "Popular series"
-msgstr ""
+msgstr "Beliebte Serien"
 
 msgid "Post production"
-msgstr ""
+msgstr "Postproduktion"
 
 msgid "Posters"
-msgstr ""
+msgstr "Poster"
 
 msgid "Previous image"
-msgstr ""
+msgstr "Vorheriges Bild"
 
 msgid "Previous list page / overview up"
-msgstr ""
+msgstr "Vorherige Listenseite / Beschreibung hoch"
 
 msgid "Previous result page"
-msgstr ""
+msgstr "Vorherige Ergebnisseite"
 
 msgid "Promo"
-msgstr ""
+msgstr "Promo"
 
 msgid "Published"
-msgstr ""
+msgstr "Veröffentlicht"
 
 msgid "Rating"
-msgstr ""
+msgstr "Bewertung"
 
 msgid "Rating:"
-msgstr ""
+msgstr "Bewertung:"
 
 msgid "Recommendations"
 msgstr "Empfehlungen"
 
 msgid "Release:"
-msgstr ""
+msgstr "Erschienen:"
 
 msgid "Rent/Buy"
-msgstr ""
+msgstr "Leihen/Kaufen"
 
 msgid "Resolution of the backdrop saved next to the recording"
-msgstr ""
+msgstr "Auflösung des Hintergrundbilds, das neben der Aufnahme gespeichert wird"
 
 msgid "Resolution of the cover saved next to the recording"
-msgstr ""
+msgstr "Auflösung des Covers, das neben der Aufnahme gespeichert wird"
 
 #, python-format
 msgid "Results for %s"
-msgstr ""
+msgstr "Ergebnisse für %s"
 
 msgid "Returning series"
-msgstr ""
+msgstr "Wird fortgesetzt"
 
 msgid "Revenue"
-msgstr ""
+msgstr "Einnahmen"
 
 msgid "Reviews"
-msgstr ""
+msgstr "Rezensionen"
 
 msgid "Rumored"
-msgstr ""
+msgstr "Angekündigt (unbestätigt)"
 
 msgid "Runtime:"
 msgstr "Dauer:"
 
 msgid "Save description + cover + backdrop"
-msgstr ""
+msgstr "Beschreibung, Cover und Hintergrundbild speichern"
 
 msgid "Save movie backdrop"
-msgstr ""
+msgstr "Hintergrundbild speichern"
 
 msgid "Save movie cover"
-msgstr ""
+msgstr "Cover speichern"
 
 msgid "Save movie description"
-msgstr ""
+msgstr "Filmbeschreibung speichern"
 
 #, python-format
 msgid "Search for %s ..."
-msgstr ""
+msgstr "Suche nach %s ..."
 
 msgid "Search for Movie:"
-msgstr "Suche nach Film:"
+msgstr "Suche nach Film oder Serie:"
 
 msgid "Season"
-msgstr ""
+msgstr "Staffel"
 
 msgid "Seasons"
 msgstr "Staffeln"
 
 msgid "Seasons:"
-msgstr ""
+msgstr "Staffeln:"
 
 msgid "Select a movie or series first"
-msgstr ""
+msgstr "Zuerst einen Film oder eine Serie auswählen"
 
 msgid "Selection down"
 msgstr "Auswahl runter"
@@ -455,69 +454,64 @@ msgid "Series"
 msgstr "Serie"
 
 msgid "Series airing today"
-msgstr ""
+msgstr "Serien heute im TV"
 
 msgid "Series on the air"
-msgstr ""
+msgstr "Laufende Serien"
 
 msgid "Settings for The Movie Database."
-msgstr ""
+msgstr "Einstellungen für The Movie Database."
 
 msgid "Setup"
 msgstr "Einstellungen"
 
-#, fuzzy
 msgid "Show Trailer"
-msgstr "Zeige Details"
+msgstr "Trailer abspielen"
 
 msgid "Show backdrop images"
-msgstr ""
+msgstr "Hintergrundbilder anzeigen"
 
 msgid "Show cast photos"
-msgstr ""
+msgstr "Fotos der Besetzung anzeigen"
 
 msgid "Show details"
-msgstr "Zeige Details"
+msgstr "Details anzeigen"
 
-#, fuzzy
 msgid "Show details if single result"
-msgstr "Zeige Details bei nur einem Suchergebnis an:"
+msgstr "Bei nur einem Treffer Details öffnen"
 
 msgid "Show the photos of the main actors in the details screen"
-msgstr ""
+msgstr "Fotos der Hauptdarsteller in den Details anzeigen"
 
 msgid "Similar"
-msgstr ""
+msgstr "Ähnliche Titel"
 
 msgid "Similar movies"
 msgstr "Ähnliche Filme"
 
 msgid "Spoken languages"
-msgstr ""
+msgstr "Gesprochene Sprachen"
 
 msgid "Stop the running movie first."
-msgstr ""
+msgstr "Bitte zuerst den laufenden Film beenden."
 
 msgid "Streaming:"
-msgstr ""
+msgstr "Streaming:"
 
 msgid "Studio:"
 msgstr "Studio:"
 
-#, fuzzy
 msgid "TMDB API Key:"
-msgstr "TMDb API-Schlüssel:"
+msgstr "TMDB-API-Schlüssel:"
 
 msgid "TMDB Settings"
-msgstr "TMDB Einstellungen"
+msgstr "TMDB-Einstellungen"
 
-#, fuzzy
 msgid "TMDB search"
-msgstr "TMDb Infos ..."
+msgstr "TMDB-Suche"
 
-#, fuzzy
 msgid "TMDB settings"
-msgstr "TMDB Einstellungen"
+msgstr "TMDB-Einstellungen"
 
 #, python-format
 msgid ""
@@ -525,47 +519,52 @@ msgid ""
 "Install it with:\n"
 "opkg update && opkg install python3-requests python3-pillow"
 msgstr ""
+"TMDB: fehlende Abhängigkeit (%s).\n"
+"Installieren mit:\n"
+"opkg update && opkg install python3-requests python3-pillow"
 
 msgid "Teaser"
-msgstr ""
+msgstr "Teaser"
 
 msgid "The Movie Database gives detailed information about the selected program or movie."
-msgstr ""
+msgstr "The Movie Database liefert ausführliche Informationen zur gewählten Sendung oder zum gewählten Film."
 
 msgid "The Movie Database: search, trending, cinema, series"
-msgstr ""
+msgstr "The Movie Database: Suche, Trends, Kino, Serien"
 
 msgid ""
 "To play trailers install yt-dlp:\n"
 "opkg install python3-yt-dlp"
 msgstr ""
+"Zum Abspielen von Trailern yt-dlp installieren:\n"
+"opkg install python3-yt-dlp"
 
 msgid "Trailer"
-msgstr ""
+msgstr "Trailer"
 
 msgid "Trailer could not be played."
-msgstr ""
+msgstr "Der Trailer konnte nicht abgespielt werden."
 
 msgid "Trailer: install yt-dlp"
-msgstr ""
+msgstr "Trailer: yt-dlp installieren"
 
 msgid "Trailers"
-msgstr ""
+msgstr "Trailer"
 
 msgid "Trending today"
-msgstr ""
+msgstr "Heute im Trend"
 
 msgid "Upcoming movies"
-msgstr "Kommende Filme"
+msgstr "Demnächst im Kino"
 
 msgid "Vignette"
-msgstr ""
+msgstr "Vignette"
 
 msgid "page "
-msgstr ""
+msgstr "Seite "
 
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid "{n} episode"
 msgid_plural "{n} episodes"
-msgstr[0] "Episoden"
-msgstr[1] "Episoden"
+msgstr[0] "{n} Folge"
+msgstr[1] "{n} Folgen"
