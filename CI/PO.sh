@@ -1,12 +1,12 @@
 #!/bin/sh
 echo ""
 
-pushd $(dirname "$0")/../src/*/locale
+cd "$(dirname "$0")/../src/tmdb/locale" || exit 1
 ./updatepot.sh
-popd
+cd - > /dev/null || exit 1
 
 git add -u
-git add *
+git add -- ./*
 git commit -m "PO/POT update"
 
 echo "PO Update Done!"
