@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 15:13+0000\n"
+"POT-Creation-Date: 2026-12-20 16:44+0100\n"
 "PO-Revision-Date: 2026-05-23 09:30+0300\n"
 "Last-Translator: orlandox\n"
 "Language-Team: orlandox\n"
@@ -166,10 +166,16 @@ msgstr "Laajenna/kutista kausi"
 msgid "Featurette"
 msgstr ""
 
+msgid "Female"
+msgstr "Naispuolinen"
+
 msgid "Filmography"
 msgstr ""
 
 msgid "Forward 9 images"
+msgstr ""
+
+msgid "Gender"
 msgstr ""
 
 msgid "Genre:"
@@ -205,6 +211,9 @@ msgstr ""
 msgid "Known acting credits"
 msgstr ""
 
+msgid "Known as: "
+msgstr ""
+
 msgid "Known for"
 msgstr ""
 
@@ -237,6 +246,9 @@ msgstr ""
 
 msgid "MENU"
 msgstr "MENU"
+
+msgid "Male"
+msgstr "Miespuolinen"
 
 msgid "More"
 msgstr "Lisää"
@@ -296,6 +308,9 @@ msgstr ""
 msgid "No trailer available."
 msgstr ""
 
+msgid "Non-binary"
+msgstr "Ei-binäärinen"
+
 msgid "Official"
 msgstr ""
 
@@ -350,6 +365,9 @@ msgstr ""
 msgid "Promo"
 msgstr ""
 
+msgid "Published"
+msgstr ""
+
 msgid "Rating"
 msgstr ""
 
@@ -370,6 +388,10 @@ msgstr ""
 
 msgid "Resolution of the cover saved next to the recording"
 msgstr ""
+
+#, python-format
+msgid "Results for %s"
+msgstr "Tulokset: %s"
 
 msgid "Returning series"
 msgstr ""
@@ -521,6 +543,9 @@ msgid "Vignette"
 msgstr ""
 
 msgid "YouTube refused the stream."
+msgstr ""
+
+msgid "page "
 msgstr ""
 
 #, python-brace-format
