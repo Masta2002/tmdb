@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 13:29+0100\n"
+"POT-Creation-Date: 2026-12-20 15:13+0000\n"
 "PO-Revision-Date: 2026-12-20 12:00+0100\n"
 "Last-Translator: Lululla\n"
 "Language-Team: Italian <>\n"
@@ -172,17 +172,11 @@ msgstr "Espandi/comprimi stagione"
 msgid "Featurette"
 msgstr ""
 
-msgid "Female"
-msgstr ""
-
 msgid "Filmography"
 msgstr "Filmografia"
 
 msgid "Forward 9 images"
 msgstr "Avanti di 9 immagini"
-
-msgid "Gender"
-msgstr ""
 
 msgid "Genre:"
 msgstr "Genere:"
@@ -217,9 +211,6 @@ msgstr "Parole chiave"
 msgid "Known acting credits"
 msgstr "Interpretazioni note"
 
-msgid "Known as: "
-msgstr ""
-
 msgid "Known for"
 msgstr "Noto per"
 
@@ -252,9 +243,6 @@ msgstr "Loghi"
 
 msgid "MENU"
 msgstr "MENU"
-
-msgid "Male"
-msgstr ""
 
 msgid "More"
 msgstr "Altro"
@@ -315,9 +303,6 @@ msgstr ""
 msgid "No trailer available."
 msgstr "Nessun trailer disponibile."
 
-msgid "Non-binary"
-msgstr ""
-
 msgid "Official"
 msgstr "Ufficiale"
 
@@ -372,9 +357,6 @@ msgstr "Pagina risultati precedente"
 msgid "Promo"
 msgstr ""
 
-msgid "Published"
-msgstr ""
-
 msgid "Rating"
 msgstr "Voto"
 
@@ -395,10 +377,6 @@ msgstr "Risoluzione dello sfondo salvato accanto alla registrazione"
 
 msgid "Resolution of the cover saved next to the recording"
 msgstr "Risoluzione della copertina salvata accanto alla registrazione"
-
-#, python-format
-msgid "Results for %s"
-msgstr ""
 
 msgid "Returning series"
 msgstr ""
@@ -534,21 +512,11 @@ msgstr "The Movie Database fornisce informazioni dettagliate sul programma o fil
 msgid "The Movie Database: search, trending, cinema, series"
 msgstr "The Movie Database: ricerca, tendenze, cinema, serie"
 
-msgid ""
-"To play trailers install yt-dlp:\n"
-"opkg install python3-yt-dlp"
-msgstr ""
-"Per riprodurre i trailer installa yt-dlp:\n"
-"opkg install python3-yt-dlp"
-
 msgid "Trailer"
 msgstr ""
 
 msgid "Trailer could not be played."
 msgstr "Impossibile riprodurre il trailer."
-
-msgid "Trailer: install yt-dlp"
-msgstr "Trailer: installa yt-dlp"
 
 msgid "Trailers"
 msgstr "Trailer"
@@ -562,7 +530,7 @@ msgstr "Prossime uscite"
 msgid "Vignette"
 msgstr ""
 
-msgid "page "
+msgid "YouTube refused the stream."
 msgstr ""
 
 #, python-brace-format

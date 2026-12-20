@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 13:29+0100\n"
+"POT-Creation-Date: 2026-12-20 15:13+0000\n"
 "PO-Revision-Date: 2023-07-29 21:48+0200\n"
 "Last-Translator: schomi <schomi@vuplus-support.org>\n"
 "Language-Team: schomi <schomi@vuplus-support.org>\n"
@@ -170,17 +170,11 @@ msgstr "Staffel auf-/zuklappen"
 msgid "Featurette"
 msgstr "Featurette"
 
-msgid "Female"
-msgstr "weiblich"
-
 msgid "Filmography"
 msgstr "Filmografie"
 
 msgid "Forward 9 images"
 msgstr "9 Bilder vor"
-
-msgid "Gender"
-msgstr "Geschlecht"
 
 msgid "Genre:"
 msgstr "Genre:"
@@ -215,9 +209,6 @@ msgstr "Schlagwörter"
 msgid "Known acting credits"
 msgstr "Bekannte Rollen"
 
-msgid "Known as: "
-msgstr "Auch bekannt als: "
-
 msgid "Known for"
 msgstr "Bekannt für"
 
@@ -250,9 +241,6 @@ msgstr "Logos"
 
 msgid "MENU"
 msgstr "MENU"
-
-msgid "Male"
-msgstr "männlich"
 
 msgid "More"
 msgstr "Mehr"
@@ -313,9 +301,6 @@ msgstr ""
 msgid "No trailer available."
 msgstr "Kein Trailer verfügbar."
 
-msgid "Non-binary"
-msgstr "nicht-binär"
-
 msgid "Official"
 msgstr "Offiziell"
 
@@ -370,9 +355,6 @@ msgstr "Vorherige Ergebnisseite"
 msgid "Promo"
 msgstr "Promo"
 
-msgid "Published"
-msgstr "Veröffentlicht"
-
 msgid "Rating"
 msgstr "Bewertung"
 
@@ -393,10 +375,6 @@ msgstr "Auflösung des Hintergrundbilds, das neben der Aufnahme gespeichert wird
 
 msgid "Resolution of the cover saved next to the recording"
 msgstr "Auflösung des Covers, das neben der Aufnahme gespeichert wird"
-
-#, python-format
-msgid "Results for %s"
-msgstr "Ergebnisse für %s"
 
 msgid "Returning series"
 msgstr "Wird fortgesetzt"
@@ -532,21 +510,11 @@ msgstr "The Movie Database liefert ausführliche Informationen zur gewählten Se
 msgid "The Movie Database: search, trending, cinema, series"
 msgstr "The Movie Database: Suche, Trends, Kino, Serien"
 
-msgid ""
-"To play trailers install yt-dlp:\n"
-"opkg install python3-yt-dlp"
-msgstr ""
-"Zum Abspielen von Trailern yt-dlp installieren:\n"
-"opkg install python3-yt-dlp"
-
 msgid "Trailer"
 msgstr "Trailer"
 
 msgid "Trailer could not be played."
 msgstr "Der Trailer konnte nicht abgespielt werden."
-
-msgid "Trailer: install yt-dlp"
-msgstr "Trailer: yt-dlp installieren"
 
 msgid "Trailers"
 msgstr "Trailer"
@@ -560,8 +528,8 @@ msgstr "Demnächst im Kino"
 msgid "Vignette"
 msgstr "Vignette"
 
-msgid "page "
-msgstr "Seite "
+msgid "YouTube refused the stream."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} episode"

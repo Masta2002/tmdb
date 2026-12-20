@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 13:29+0100\n"
+"POT-Creation-Date: 2026-12-20 15:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -171,16 +171,10 @@ msgstr ""
 msgid "Featurette"
 msgstr ""
 
-msgid "Female"
-msgstr ""
-
 msgid "Filmography"
 msgstr ""
 
 msgid "Forward 9 images"
-msgstr ""
-
-msgid "Gender"
 msgstr ""
 
 msgid "Genre:"
@@ -216,9 +210,6 @@ msgstr ""
 msgid "Known acting credits"
 msgstr ""
 
-msgid "Known as: "
-msgstr ""
-
 msgid "Known for"
 msgstr ""
 
@@ -250,9 +241,6 @@ msgid "Logos"
 msgstr ""
 
 msgid "MENU"
-msgstr ""
-
-msgid "Male"
 msgstr ""
 
 msgid "More"
@@ -311,9 +299,6 @@ msgstr ""
 msgid "No trailer available."
 msgstr ""
 
-msgid "Non-binary"
-msgstr ""
-
 msgid "Official"
 msgstr ""
 
@@ -368,9 +353,6 @@ msgstr ""
 msgid "Promo"
 msgstr ""
 
-msgid "Published"
-msgstr ""
-
 msgid "Rating"
 msgstr ""
 
@@ -390,10 +372,6 @@ msgid "Resolution of the backdrop saved next to the recording"
 msgstr ""
 
 msgid "Resolution of the cover saved next to the recording"
-msgstr ""
-
-#, python-format
-msgid "Results for %s"
 msgstr ""
 
 msgid "Returning series"
@@ -527,18 +505,10 @@ msgstr ""
 msgid "The Movie Database: search, trending, cinema, series"
 msgstr ""
 
-msgid ""
-"To play trailers install yt-dlp:\n"
-"opkg install python3-yt-dlp"
-msgstr ""
-
 msgid "Trailer"
 msgstr ""
 
 msgid "Trailer could not be played."
-msgstr ""
-
-msgid "Trailer: install yt-dlp"
 msgstr ""
 
 msgid "Trailers"
@@ -553,7 +523,7 @@ msgstr ""
 msgid "Vignette"
 msgstr ""
 
-msgid "page "
+msgid "YouTube refused the stream."
 msgstr ""
 
 #, python-brace-format
