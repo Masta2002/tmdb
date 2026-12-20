@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 15:13+0000\n"
+"POT-Creation-Date: 2026-12-20 16:44+0100\n"
 "PO-Revision-Date: 2023-07-16 07:29+0200\n"
 "Last-Translator: Rob van der Does <RobvanderDoes@Gmail.com>\n"
 "Language-Team: none\n"
@@ -173,10 +173,17 @@ msgstr ""
 msgid "Featurette"
 msgstr ""
 
+#, fuzzy
+msgid "Female"
+msgstr "veouwelijk"
+
 msgid "Filmography"
 msgstr ""
 
 msgid "Forward 9 images"
+msgstr ""
+
+msgid "Gender"
 msgstr ""
 
 msgid "Genre:"
@@ -212,6 +219,9 @@ msgstr ""
 msgid "Known acting credits"
 msgstr ""
 
+msgid "Known as: "
+msgstr ""
+
 msgid "Known for"
 msgstr ""
 
@@ -244,6 +254,9 @@ msgstr ""
 
 msgid "MENU"
 msgstr "MENU"
+
+msgid "Male"
+msgstr ""
 
 msgid "More"
 msgstr "Meer"
@@ -304,6 +317,9 @@ msgstr ""
 msgid "No trailer available."
 msgstr ""
 
+msgid "Non-binary"
+msgstr ""
+
 msgid "Official"
 msgstr ""
 
@@ -358,6 +374,9 @@ msgstr ""
 msgid "Promo"
 msgstr ""
 
+msgid "Published"
+msgstr ""
+
 msgid "Rating"
 msgstr ""
 
@@ -378,6 +397,10 @@ msgstr ""
 
 msgid "Resolution of the cover saved next to the recording"
 msgstr ""
+
+#, python-format
+msgid "Results for %s"
+msgstr "Resultaten voor %s"
 
 msgid "Returning series"
 msgstr ""
@@ -534,6 +557,9 @@ msgid "Vignette"
 msgstr ""
 
 msgid "YouTube refused the stream."
+msgstr ""
+
+msgid "page "
 msgstr ""
 
 #, fuzzy, python-brace-format
