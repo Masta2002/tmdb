@@ -533,6 +533,16 @@ def episode_info(episode, labels):
 	return "\n".join(x for x in lines if x)
 
 
+def parse_images(data, limit=80):
+	"""images endpoint -> {'backdrops': [...], 'posters': [...], 'logos': [...]}"""
+	out = {}
+	for kind in ("backdrops", "posters", "logos"):
+		items = sorted(data.get(kind, []), key=lambda i: (-(i.get(K_AVERAGE) or 0), -(i.get("width") or 0)))
+		out[kind] = [{"path": i.get("file_path"), "width": i.get("width") or 0, "height": i.get("height") or 0,
+			"lang": str(i.get(K_LANG) or "").upper(), "vote": i.get(K_AVERAGE) or 0} for i in items[:limit] if i.get("file_path")]
+	return out
+
+
 def parse_review(review):
 	details = review.get("author_details") or {}
 	rating = details.get("rating")
