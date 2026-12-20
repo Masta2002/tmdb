@@ -21,21 +21,21 @@ from . import tmdb
 
 pname = "TMDB"
 pdesc = _("Show movie details from TMDB")
-pversion = "1.0.4"
-pdate = "20260602"
+pversion = "1.0.6"
+pdate = "20261220"
 
-defaultLang = "en"
+LANGUAGES = ["de", "el", "en", "es", "fi", "fr", "it", "nl", "pl", "pt", "ru", "tr"]
 try:
-	from Components.SystemInfo import BoxInfo
-	distro = BoxInfo.getItem("distro").lower()
-	if distro in ("openatv",):
-		defaultLang = "de"
-except Exception:
-	pass
+	from Components.Language import language
+	defaultLang = language.getLanguage()[:2]
+except (ImportError, AttributeError):
+	defaultLang = "en"
+if defaultLang not in LANGUAGES:
+	defaultLang = "en"
 
 config.plugins.tmdb = ConfigSubsection()
 config.plugins.tmdb.themoviedb_coversize = ConfigSelection(default="w185", choices=["w92", "w185", "w500", "original"])
-config.plugins.tmdb.lang = ConfigSelection(default=defaultLang, choices=["de", "en", "es", "fi", "fr", "nl", "pl", "ru"])
+config.plugins.tmdb.lang = ConfigSelection(default=defaultLang, choices=LANGUAGES)
 config.plugins.tmdb.firsthit = ConfigYesNo(default=True)
 config.plugins.tmdb.keyyellow = ConfigYesNo(default=True)
 config.plugins.tmdb.backdropQuality = ConfigSelection(default="1280x720", choices=["300x169", "780x439", "1280x720", "1920x1080", "original"])

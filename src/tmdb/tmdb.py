@@ -68,8 +68,8 @@ if distro in ("openatv",):
 
 pname = "TMDB"
 pdesc = _("Show movie details from TMDB")
-pversion = "1.0.4"
-pdate = "20260602"
+pversion = "1.0.6"
+pdate = "20261220"
 
 tmdb.REQUESTS_SESSION = Session()
 tmdb.REQUESTS_TIMEOUT = (5, 30)
@@ -90,11 +90,6 @@ colorNormal = "\\c00ffffff"
 colorHighlight = "\\c00fff000"
 
 NO_DESCRIPTION = _("No description available.")
-
-
-def debug(s, flag="a"):  # pass
-	with open("/usr/lib/enigma2/python/Plugins/Extensions/tmdb/debug.txt", flag) as f:
-		f.write(f"{s}\n")
 
 
 def cleanText(text):
@@ -142,7 +137,7 @@ def highlightText(s):
 def threadDownloadPage(link, file, success, fail=None):
 	url = link.encode('ascii', 'xmlcharrefreplace').decode().replace(' ', '%20').replace('\n', '')
 	try:
-		response = get(url, timeout=(3.05, 6))
+		response = get(url, timeout=(3.05, 6), verify=config.plugins.tmdb.cert.value)
 		response.raise_for_status()
 		with open(file, "wb") as f:
 			f.write(response.content)
@@ -170,11 +165,11 @@ class CoverHelper():
 		self.delayTimer = eTimer()
 
 	def imageURL(self, path):
-		return f"http://image.tmdb.org/t/p/{config.plugins.tmdb.themoviedb_coversize.value}/{path}"
+		return f"https://image.tmdb.org/t/p/{config.plugins.tmdb.themoviedb_coversize.value}/{path}"
 
 	def avatarURL(self, path):
 		size = [90, 180, 300, 300][config.plugins.tmdb.themoviedb_coversize.index]
-		return f"http://image.tmdb.org/t/p/w{size}_and_h{size}_face/{path}"
+		return f"https://image.tmdb.org/t/p/w{size}_and_h{size}_face/{path}"
 
 	def delayDownload(self, url, fileName, onData, onError):
 		self.delayTimer.stop()
@@ -270,6 +265,7 @@ class tmdbScreen(Screen, HelpableScreen, CoverHelper):
 			tmdb.API_KEY = config.plugins.tmdb.apiKey.value
 
 		self.cert = config.plugins.tmdb.cert.value
+		tmdb.REQUESTS_SESSION.verify = self.cert
 		self.text = cleanText(str(text))
 		self.saveFilename = str(path)
 		self.results = results
@@ -321,14 +317,14 @@ class tmdbScreen(Screen, HelpableScreen, CoverHelper):
 		CoverHelper.__init__(self)
 
 		self.textDelayTimer = eTimer()
+		self.timer = eTimer()
+		self.timer.callback.append(self.ok)
 		self.flat_list_data = []
 
 		self.onLayoutFinish.append(self.onFinish)
 
 	def onFinish(self):
 		if self.text:
-			self.timer = eTimer()
-			self.timer.callback.append(self.ok)
 			callInThread(self.tmdbSearch)
 		else:
 			print("[TMDB][tmdbScreen] no movie found.")
@@ -420,7 +416,7 @@ class tmdbScreen(Screen, HelpableScreen, CoverHelper):
 				if date == ", ":
 					date = ""
 
-				mediasubst = _("Movie") if media == "movie" else _("Series")
+				mediasubst = {"movie": _("Movie"), "person": _("Person")}.get(media, _("Series"))
 				title = f"{title} ({mediasubst}{date})"
 
 				if 'poster_path' in IDs:
@@ -548,7 +544,7 @@ class tmdbScreen(Screen, HelpableScreen, CoverHelper):
 			self.decodeCover(coverName)
 		self.covername = coverName
 		if config.plugins.tmdb.firsthit.value and self.count == 1:
-			self.timer.start(100, False)
+			self.timer.start(100, True)
 
 	def ok(self):
 		self.timer.stop()
@@ -561,7 +557,10 @@ class tmdbScreen(Screen, HelpableScreen, CoverHelper):
 				fid = check[3]
 				self.covername = f"{tempDir}{media}-{fid}.jpg"
 				self.url_backdrop = check[4]
-				self.session.open(tmdbScreenMovie, title, media, self.covername, fid, self.saveFilename, self.url_backdrop)
+				if media == "person":
+					self.session.open(tmdbScreenPerson, self.covername, fid, self.id, media)
+				else:
+					self.session.open(tmdbScreenMovie, title, media, self.covername, fid, self.saveFilename, self.url_backdrop)
 		except Exception as e:
 			print(f"[TMDB] ok error: {e}")
 
@@ -945,8 +944,8 @@ class tmdbScreenMovie(Screen, HelpableScreen, CoverHelper):
 				try:
 					ydl = YoutubeDL({'format': 'best'})
 					result = ydl.extract_info(url, download=False)
-					if result and hasattr(result, "url"):
-						url = result['url']
+					if result and result.get("url"):
+						url = result["url"]
 				except Exception as e:
 					print(f"[TMDB] YoutubeDL Error: {e}")
 			if url:
