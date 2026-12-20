@@ -12,6 +12,7 @@
 
 from base64 import b64decode
 from importlib.util import find_spec
+from inspect import signature
 import json
 from os import fdopen, makedirs, remove, replace
 from os.path import basename, dirname, exists, isdir
@@ -31,6 +32,7 @@ from Components.Sources.StaticText import StaticText
 
 from Screens.ChoiceBox import ChoiceBox
 from Screens.HelpMenu import HelpableScreen
+from Screens.InfoBar import MoviePlayer
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Screens.Setup import Setup
@@ -123,6 +125,16 @@ STATUS_TEXT = {
 	"Post Production": _("Post production"), "Returning Series": _("Returning series"),
 	"Ended": _("Ended"), "Canceled": _("Canceled"), "Pilot": _("Pilot"),
 }
+# video types of TMDB and IMDb
+VIDEO_KIND_TEXT = {
+	"Trailer": _("Trailer"), "Teaser": _("Teaser"), "Clip": _("Clip"), "Featurette": _("Featurette"),
+	"Behind the Scenes": _("Behind the scenes"), "Bloopers": _("Bloopers"), "Opening Credits": _("Opening credits"),
+	"Promo": _("Promo"), "Interview": _("Interview"), "Vignette": _("Vignette"),
+}
+
+
+def video_kind(video):
+	return VIDEO_KIND_TEXT.get(video["kind"], video["kind"])
 
 
 def status(text):
@@ -256,6 +268,84 @@ def resolve_trailer(url):
 		error = (result.stderr.strip().splitlines() or ["yt-dlp error"])[-1]
 		raise RuntimeError(error.replace("ERROR: ", ""))
 	return player_url(json.loads(lines[-1]))
+
+
+IMDB_HEADERS = {
+	"content-type": "application/json",
+	"referer": "https://www.imdb.com/",
+	"x-imdb-client-name": "imdb-web-next",
+	"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+}
+
+
+def imdb_videos(imdb_id):
+	"""Trailers hosted by IMDb: direct HLS/MP4 urls that servicemp3 plays without yt-dlp."""
+	if not imdb_id or not str(imdb_id).startswith("tt"):
+		return []
+	for query in td.imdb_video_queries(imdb_id):
+		try:
+			response = API["session"].post(td.IMDB_GRAPHQL, data=json.dumps({"query": query}), headers=IMDB_HEADERS, timeout=(4, 10))
+			answer = response.json()
+		except (ValueError, OSError) as err:  # network / json error: the other queries would fail the same way
+			print(f"[TMDB] IMDb videos query failed: {err}")
+			return []
+		videos = td.parse_imdb_videos(answer.get("data") or {})
+		if videos or not answer.get("errors"):  # the next query only when IMDb rejected this one
+			return videos
+		print(f"[TMDB] IMDb rejected the videos query: {str(answer['errors'])[:200]}")
+	return []
+
+
+def all_videos(media, item_id, imdb_id, language):
+	"""IMDb videos first (they play directly), then TMDB's YouTube videos."""
+	path = media_path(media, item_id)
+	data = api_get(f"{path}/videos", language=language, include_video_language=video_languages())
+	if not imdb_id:
+		imdb_id = api_get(f"{path}/external_ids").get("imdb_id")
+	return imdb_videos(imdb_id) + td.parse_videos(data.get(td.K_RESULTS, []))
+
+
+def video_thumbs(video):
+	return [video["thumb"]] if video.get("thumb") else td.youtube_thumbs(video["key"])
+
+
+def video_thumb_file(video):
+	return f"{TEMP_DIR}video-{video.get('source', 'yt')}-{basename(str(video['key'])) or 'x'}.jpg"
+
+
+class TmdbPlayer(MoviePlayer):
+	"""MoviePlayer that returns to the plugin at the end of the video, without questions."""
+
+	def __init__(self, session, service):
+		if "fromMovieSelection" in signature(MoviePlayer.__init__).parameters:
+			# not from the movie list: keep its playlist and "last movie played"
+			MoviePlayer.__init__(self, session, service, fromMovieSelection=False)
+		else:
+			MoviePlayer.__init__(self, session, service)
+		self.skinName = ["MoviePlayer"]  # noqa: N815 - enigma2 attribute
+
+	def close_player(self, *_args):
+		self.close()
+
+	def leave_on_exit(self):
+		"""EXIT hides the infobar first, then returns to the plugin."""
+		if self.shown:
+			self.hide()
+		else:
+			self.close()
+
+	def eof(self, playing):
+		# like MoviePlayer: only when the player is the active screen (no dialog on top)
+		if self.execing and playing:
+			self.close()
+
+	def ignore(self):
+		"""No movie list from inside the plugin."""
+
+	leavePlayer = close_player  # noqa: N815 - enigma2 hook names
+	leavePlayerOnExit = leave_on_exit  # noqa: N815
+	doEofInternal = eof  # noqa: N815
+	showMovies = ignore  # noqa: N815
 
 
 def player_url(stream):
@@ -494,16 +584,25 @@ class TmdbBase(Screen, HelpableScreen):
 
 	# ---------------------------------------------------------------- video
 	def open_player(self, url, title):
+		# a second MoviePlayer is not allowed (singleton), and a screen on top of this one
+		# (other screen, message) means the user went on: then the video is not started
+		if MoviePlayer.instance is not None or not self.execing:
+			return
 		ref = eServiceReference(4097, 0, url)
 		ref.setName(title)
-		from Screens.InfoBar import MoviePlayer
-		self.session.open(MoviePlayer, ref, fromMovieSelection=False)
+		self.session.open(TmdbPlayer, ref)
 
 	def play_video(self, video, title):
+		if self.resolving:
+			return
+		if MoviePlayer.instance is not None:  # TMDB opened from a running movie
+			self.session.open(MessageBox, _("Stop the running movie first."), MessageBox.TYPE_INFO, timeout=5)
+			return
+		if video.get("source") == "imdb":
+			self.open_player(video["url"], title)
+			return
 		if not TRAILER_SUPPORT:
 			self.session.open(MessageBox, _("To play trailers install yt-dlp:\nopkg install python3-yt-dlp"), MessageBox.TYPE_INFO)
-			return
-		if self.resolving:
 			return
 		self.resolving = True
 		self.set_status(status(_("Loading trailer...")))
@@ -871,6 +970,15 @@ class TmdbScreenMovie(TmdbBase):
 			data[td.K_OVERVIEW] = api_get(path, language="en").get(td.K_OVERVIEW, "")
 		return data
 
+	def imdb_id(self):
+		return (self.details.get("external_ids") or {}).get("imdb_id") or self.details.get("imdb_id") if self.details else None
+
+	def got_imdb(self, videos, error):
+		"""IMDb trailers come after the details (IMDb can be slow): they play directly, so they go first."""
+		if videos:
+			self.videos = videos + [v for v in self.videos if v.get("source") != "imdb"]
+			self.show_trailer_zone()
+
 	def got_details(self, data, error):
 		if error is not None or not data:
 			self.fail(error)
@@ -885,6 +993,8 @@ class TmdbScreenMovie(TmdbBase):
 		self.show_images(data)
 		self.show_cast(info["cast"])
 		self.show_trailer_zone()
+		if self.imdb_id():
+			self.run_bg(imdb_videos, self.got_imdb, self.imdb_id())
 
 	def show_rows(self, info):
 		for name in self.ROWS:
@@ -949,7 +1059,7 @@ class TmdbScreenMovie(TmdbBase):
 		count = len(self.videos)
 		self["trailer"].setText(f"{T_TRAILERS} ({count})\nPLAY  /  2")
 		first = self.videos[0]
-		self.fetch_pic("trailerpic", td.youtube_thumbs(first["key"]), f"{TEMP_DIR}yt-{first['key']}.jpg")
+		self.fetch_pic("trailerpic", video_thumbs(first), video_thumb_file(first))
 
 	# ---------------------------------------------------------------- sub screens
 	def play_first(self):
@@ -959,15 +1069,7 @@ class TmdbScreenMovie(TmdbBase):
 			self.open_trailers()
 
 	def open_trailers(self):
-		if not self.videos:
-			self.session.open(MessageBox, _("No trailer available."), MessageBox.TYPE_INFO, timeout=3)
-			return
-		choices = [(f"{v['name']} ({', '.join(x for x in (v['kind'], v['lang']) if x)})", v) for v in self.videos]
-		self.session.openWithCallback(self.trailer_chosen, ChoiceBox, title=T_TRAILERS, list=choices)
-
-	def trailer_chosen(self, choice):
-		if choice:
-			self.play_video(choice[1], self.mname)
+		self.session.open(TmdbScreenTrailers, self.mname, self.item_id, self.media, self.videos or None, self.imdb_id())
 
 	def open_cast(self):
 		self.session.open(TmdbScreenCast, self.mname, self.item_id, self.media)
@@ -1488,6 +1590,84 @@ class TmdbScreenReviews(TmdbBase):
 		avatar = review["avatar"]
 		file_name = f"{TEMP_DIR}avatar-{basename(avatar) or 'none'}"
 		self.later(lambda: self.fetch_pic("cover", avatar, file_name, NO_COVER_P, lambda: self.current() is review))
+
+
+# ============================================================================
+# Trailers / videos
+# ============================================================================
+class TmdbScreenTrailers(TmdbBase):
+	layout = "TmdbScreenTrailers"  # built-in skin, see skins.py
+	scroll_widget = None  # "data" is a plain Label: CH+/- has nothing to scroll
+
+	def __init__(self, session, mname, fid, media, videos=None, imdb_id=None):
+		TmdbBase.__init__(self, session, ["play"])
+		self.imdb_id = imdb_id
+		self.mname = mname
+		self.item_id = str(fid)
+		self.media = media
+		self.videos = videos or []
+		self.set_actions({
+			"ok": (self.play, T_PLAY),
+			"green": (self.play, T_PLAY),
+			"play": (self.play, T_PLAY),
+		})
+		self["list"] = TmdbList(two_lines=True)
+		for name in ("name", "meta", "data"):
+			self[name] = Label("")
+		self["key_green"].setText(_("Play"))
+		self.onLayoutFinish.append(self.start)
+
+	def start(self):
+		self.show_backdrop()
+		self.set_status(f"{self.mname} - {T_TRAILERS}")
+		if self.videos:
+			self.fill()
+		else:
+			self.run_bg(self.fetch, self.got_data, lang())
+
+	def fetch(self, language):
+		return all_videos(self.media, self.item_id, self.imdb_id, language)
+
+	def got_data(self, videos, error):
+		if error or videos is None:
+			self.fail(error)
+			return
+		self.videos = videos
+		self.fill()
+
+	def fill(self):
+		self.set_status(f"{self.mname} - {T_TRAILERS} ({len(self.videos)})")
+		youtube = any(v.get("source") != "imdb" for v in self.videos)  # IMDb videos play without yt-dlp
+		self["hint"].setText(_("Trailer: install yt-dlp") if youtube and not TRAILER_SUPPORT else "")
+		if not self.videos:
+			self["name"].setText(_("No trailer available."))
+			self.show_pic("play", None)
+			self.show_pic("cover", NO_COVER)
+			return
+		entries = [(v["name"], i, "IMDb" if v.get("source") == "imdb" else v["lang"], " · ".join(x for x in (video_kind(v), v["date"] or v["size"]) if x))
+			for i, v in enumerate(self.videos)]
+		self["list"].set_entries(entries)
+		self.selection_changed()
+
+	def current(self):
+		cur = self["list"].get_entry()
+		return self.videos[cur[1]] if cur and 0 <= cur[1] < len(self.videos) else None
+
+	def selection_changed(self):
+		video = self.current()
+		if not video:
+			return
+		self["name"].setText(video["name"])
+		official = _("Official") if video["official"] else ""
+		self["meta"].setText("  ·  ".join(x for x in (video_kind(video), video["lang"], video["size"], official) if x))
+		source = "IMDb" if video.get("source") == "imdb" else "YouTube"
+		self["data"].setText(f"{_('Published')}: {video['date']}\n{source}" if video["date"] else source)
+		self.later(lambda: self.fetch_pic("cover", video_thumbs(video), video_thumb_file(video), NO_COVER, lambda: self.current() is video))
+
+	def play(self):
+		video = self.current()
+		if video:
+			self.play_video(video, f"{self.mname} - {video['name']}")
 
 
 # backwards compatible names (other plugins import these)

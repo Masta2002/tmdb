@@ -583,3 +583,62 @@ def person_credits(person, episodes_label):
 	out.sort(key=lambda x: x[0], reverse=True)
 	return [(label, item) for _date, label, item in out]
 
+
+# --------------------------------------------------------------------------
+# IMDb videos (direct HLS/MP4 from IMDb's CDN: play without yt-dlp)
+# --------------------------------------------------------------------------
+
+IMDB_GRAPHQL = "https://caching.graphql.imdb.com/"
+IMDB_VIDEO_NODE = """id
+            name { value }
+            description { value }
+            contentType { displayName { value } }
+            runtime { value }
+            playbackURLs { url }%s"""
+
+
+def imdb_video_queries(imdb_id):
+	"""Queries tried in turn (IMDb's public GraphQL rejects some arguments now and then)."""
+	quoted = '"%s"' % imdb_id.replace('"', '')
+	variants = (("(first: 30)", "\n            thumbnail { url }"), ("", "\n            thumbnail { url }"), ("", ""))
+	return ["query { title(id: %s) { primaryVideos%s { edges { node { %s } } } } }" % (quoted, args, IMDB_VIDEO_NODE % extra)
+		for args, extra in variants]
+
+
+def stream_rank(url):
+	"""HLS first, then MP4, then anything else."""
+	if ".m3u8" in url:
+		return 1
+	return 2 if ".mp4" in url else 3
+
+
+def _value(node, *keys):
+	for key in keys:
+		node = (node or {}).get(key) if isinstance(node, dict) else None
+	return node
+
+
+def parse_imdb_videos(data):
+	"""GraphQL answer -> video dicts (same shape as parse_videos, source 'imdb')."""
+	videos = []
+	for edge in _value(data, "title", "primaryVideos", "edges") or []:
+		node = edge.get("node") or {}
+		urls = [v["url"] for v in node.get("playbackURLs") or [] if v.get("url")]
+		if not urls:
+			continue
+		kind = _value(node, "contentType", "displayName", "value") or K_TRAILER
+		runtime = _value(node, "runtime", "value") or 0
+		videos.append({
+			"name": _value(node, "name", "value") or kind,
+			"kind": kind,
+			"lang": "",
+			"size": f"{runtime // 60}:{runtime % 60:02d}" if runtime else "",
+			"official": True,
+			"date": "",
+			"url": min(urls, key=stream_rank),
+			"key": node.get("id") or "",
+			"thumb": _value(node, "thumbnail", "url") or "",
+			"source": "imdb",
+		})
+	videos.sort(key=lambda v: VIDEO_RANK.get(v["kind"], 9))
+	return videos

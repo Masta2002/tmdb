@@ -294,6 +294,17 @@ _REVIEWS = screen(
 	keys=("red",),
 )
 
+_TRAILERS = screen(
+	panel(40, 115, 760, 870), listbox(55, 125, 730, 850),
+	panel(820, 115, 1060, 870, "card"),
+	pixmap("cover", 840, 135, 1020, 574),
+	panel(1302, 374, 96, 96, "play", name="play", z=2),
+	label("name", 840, 725, 1020, 90, 32, C_ACCENT),
+	label("meta", 840, 820, 1020, 40, 26, C_TEXT, NOWRAP),
+	label("data", 840, 868, 1020, 110, 24, C_DIM),
+	keys=("red", "green"),
+)
+
 RAW_SKINS = {
 	"TmdbScreen": _SEARCH,
 	"TmdbScreenMovie": _MOVIE,
@@ -301,6 +312,7 @@ RAW_SKINS = {
 	"TmdbScreenPerson": _PERSON,
 	"TmdbScreenSeason": _SEASON,
 	"TmdbScreenReviews": _REVIEWS,
+	"TmdbScreenTrailers": _TRAILERS,
 }
 
 _CACHE = {}
