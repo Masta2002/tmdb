@@ -1,253 +1,326 @@
-from enigma import getDesktop
+# -*- coding: utf-8 -*-
+#######################################################################
+# TMDB plugin - hybrid skin
+#
+# Every screen is designed once on a 1920x1080 grid and scaled at runtime
+# to the real OSD size (HD 1280x720, FHD 1920x1080, UHD 3840x2160).
+#
+# Semi-transparent panels are PNG files generated for the exact size with
+# PIL and drawn with alphatest="blend": an eLabel with an alpha colour
+# would punch a hole into the OSD and show the live TV picture.
+#
+# "Hybrid": a <screen name="..."> with one of the class names below in the
+# active skin (TmdbScreen, TmdbScreenMovie, TmdbScreenCast, TmdbScreenPerson,
+# TmdbScreenSeason, TmdbScreenReviews, TmdbScreenTrailers, TmdbScreenGallery)
+# replaces the built-in one; every widget is optional there.
+#######################################################################
+from os import makedirs
+from os.path import exists, isdir
+from re import sub
 
-if getDesktop(0).size().width() >= 1920:
-	tmdbListParams = (32, 40)
-	tmdbScreenSkin = """
-		<screen position="30,90" size="1860,970" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="searchinfo" position="20,30" size="1800,40" font="Regular;32" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="20,90" size="1250,680" scrollbarMode="showOnDemand" transparent="1"/>
-			<widget name="cover" position="1500,90" size="320,480" alphatest="blend"/>
-			<widget name="title_txt" position="1330,600" size="170,62" font="Regular;27" valign="bottom" transparent="1"/>
-			<widget name="title" position="1500,600" size="320,62" font="Regular;27" valign="bottom" transparent="1"/>
-			<widget name="lang_txt" position="1330,670" size="170,31" font="Regular;27" transparent="1"/>
-			<widget name="lang" position="1500,670" size="320,31" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="rating_txt" position="1330,711" size="170,31" font="Regular;27" transparent="1"/>
-			<widget name="rating" position="1500,711" size="320,31" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="overview" position="20,775" size="1250,120" font="Regular;25" transparent="1"/>
-			<widget name="key_red" position="325,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_green" position="665,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_yellow" position="1005,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_blue" position="1345,922" size="280,31" font="Regular;25" transparent="1"/>
-			<ePixmap position="290,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="630,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="970,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="1310,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+try:
+	from enigma import getDesktop
+except ImportError:  # unit tests
+	getDesktop = None
 
-	tmdbScreenMovieSkin = """
-		<screen position="30,90" size="1860,970" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="20,30" size="1800,40" font="Regular;32" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="fulldescription" position="20,90" size="950,800" font="Regular;28" transparent="1"/>
-			<ePixmap position="1025,90" size="150,150" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/star.png" transparent="1" scale="1" alphatest="blend"/>
-			<widget name="rating" position="1025,150" size="150,37" zPosition="2" font="Regular;33" halign="center" foregroundColor="black" backgroundColor="#00ffba00" transparent="1"/>
-			<widget name="votes_brackets" position="1025,240" size="150,30" font="Regular;27" halign="center" transparent="1"/>
-			<widget name="fsk" position="1250,90" size="150,150" font="Regular;33" halign="center" valign="center" transparent="1"/>
-			<widget name="fsklogo" position="1250,90" size="150,150" alphatest="blend"/>
-			<widget name="cover" position="1500,90" size="320,480" alphatest="blend"/>
-			<widget name="year_txt" position="1000,430" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="year" position="1130,430" size="370,33" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="country_txt" position="1000,465" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="country" position="1130,465" size="370,33" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="runtime_txt" position="1000,500" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="runtime" position="1130,500" size="370,33" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="votes_txt" position="1000,535" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="votes" position="1130,535" size="370,33" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="director_txt" position="1000,570" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="director" position="1130,570" size="690,33" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="author_txt" position="1000,605" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="author" position="1130,605" size="690,33" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="genre_txt" position="1000,640" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="genre" position="1130,640" size="690,33" noWrap="1" font="Regular;27" transparent="1"/>
-			<widget name="studio_txt" position="1000,675" size="130,33" font="Regular;27" transparent="1"/>
-			<widget name="studio" position="1130,675" size="690,66" valign="top" font="Regular;27" transparent="1"/>
-			<widget name="key_red" position="325,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_green" position="665,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_yellow" position="1005,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_blue" position="1345,922" size="280,31" font="Regular;25" transparent="1"/>
-			<ePixmap position="290,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="630,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="970,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="1310,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+try:
+	from PIL import Image, ImageDraw
+except ImportError:
+	Image = ImageDraw = None
 
-	tmdbScreenPeopleSkin = """
-		<screen position="30,90" size="1860,970" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="20,30" size="1800,40" font="Regular;32" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="20,90" size="1350,800" scrollbarMode="showOnDemand" transparent="1"/>
-			<widget name="cover" position="1500,90" size="320,480" alphatest="blend"/>
-			<widget name="key_red" position="325,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_green" position="665,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_blue" position="1345,922" size="280,31" font="Regular;25" transparent="1"/>
-			<ePixmap position="290,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="630,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="970,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="1310,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+BASE_WIDTH = 1920.0
+FACTOR = 1.0
+FONT_FACTOR = 1.0
 
-	tmdbScreenPersonSkin = """
-		<screen position="30,90" size="1860,970" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="20,30" size="1800,40" font="Regular;32" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="fulldescription" position="20,90" size="1350,800" font="Regular;28" transparent="1"/>
-			<widget name="cover" position="1500,90" size="320,480" alphatest="blend"/>
-			<widget name="key_red" position="325,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_yellow" position="1005,922" size="280,31" font="Regular;25" transparent="1"/>
-			<ePixmap position="290,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="630,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="970,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="1310,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+PIC = "/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/"
+UI_CACHE = "/tmp/tmdb_ui/"
 
-	tmdbScreenSeasonSkin = """
-		<screen position="30,90" size="1860,970" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="20,30" size="1800,40" font="Regular;32" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="20,90" size="920,480" scrollbarMode="showOnDemand" transparent="1"/>
-			<widget name="cover" position="966,90" size="854,480" alphatest="blend"/>
-			<widget name="data" position="20,590" size="1250,300" font="Regular;28" transparent="1"/>
-			<widget name="key_red" position="325,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_green" position="665,922" size="280,31" font="Regular;25" transparent="1"/>
-			<widget name="key_blue" position="1345,922" size="280,31" font="Regular;25" transparent="1"/>
-			<ePixmap position="290,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="630,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="970,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="1310,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+C_ACCENT = "#00ffc107"
+C_TEXT = "#00f2f2f2"
+C_DIM = "#00a8b0b8"
+C_BASE = "#00101418"
+C_BLACK = "#00000000"
+TRANSPARENT = 'transparent="1"'
+NOWRAP = 'noWrap="1"'
+FONT = "Regular"
 
-	tmdbScreenReviewsSkin = """
-		<screen position="30,90" size="1860,970" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="20,30" size="1800,40" font="Regular;32" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="20,90" size="620,480" scrollbarMode="showAlways" transparent="1"/>
-			<widget name="cover" position="180,590" size="300,300" alphatest="blend"/>
-			<widget name="data" position="660,90" size="1180,800" font="Regular;28" transparent="1"/>
-			<widget name="key_red" position="325,922" size="280,31" font="Regular;25" transparent="1"/>
-			<ePixmap position="290,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="630,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="970,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="1310,925" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+PANEL_RGBA = {
+	"panel": (12, 15, 22, 196),
+	"card": (22, 26, 36, 220),
+	"bar": (0, 0, 0, 200),
+}
 
-else:
-	tmdbListParams = (24, 32)
-	tmdbScreenSkin = """
-		<screen position="40,80" size="1200,600" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="searchinfo" position="10,10" size="1180,30" font="Regular;24" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="10,60" size="700,384" scrollbarMode="showOnDemand" transparent="1"/>
-			<widget name="cover" position="850,60" size="250,375" alphatest="blend"/>
-			<widget name="title_txt" position="730,445" size="110,50" font="Regular;22" valign="bottom" transparent="1"/>
-			<widget name="title" position="850,445" size="340,50" font="Regular;22" valign="bottom" transparent="1"/>
-			<widget name="lang_txt" position="730,495" size="110,25" font="Regular;22" transparent="1"/>
-			<widget name="lang" position="850,495" size="340,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="rating_txt" position="730,525" size="110,25" font="Regular;22" transparent="1"/>
-			<widget name="rating" position="850,525" size="340,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="overview" position="10,450" size="700,100" font="Regular;20" transparent="1"/>
-			<widget name="key_red" position="100,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_green" position="395,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_yellow" position="690,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_blue" position="985,570" size="205,25" font="Regular;20" transparent="1"/>
-			<ePixmap position="70,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="365,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="660,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="955,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
 
-	tmdbScreenMovieSkin = """
-		<screen position="40,80" size="1200,600" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="10,10" size="1180,30" font="Regular;24" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="fulldescription" position="10,60" size="620,490" font="Regular;24" transparent="1"/>
-			<ePixmap position="665,60" size="100,100" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/star.png" transparent="1" scale="1" alphatest="blend"/>
-			<widget name="rating" position="640,100" size="150,25" zPosition="2" font="Regular;22" halign="center" foregroundColor="black" backgroundColor="#00ffba00" transparent="1"/>
-			<widget name="votes_brackets" position="640,160" size="150,25" font="Regular;22" halign="center" transparent="1"/>
-			<widget name="fsk" position="805,60" size="100,100" font="Regular;22" halign="center" valign="center" transparent="1"/>
-			<widget name="fsklogo" position="805,60" size="100,100" alphatest="blend"/>
-			<widget name="cover" position="950,60" size="200,300" alphatest="blend"/>
-			<widget name="year_txt" position="650,310" size="130,25" font="Regular;22" transparent="1"/>
-			<widget name="year" position="780,310" size="170,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="country_txt" position="650,340" size="130,25" font="Regular;22" transparent="1"/>
-			<widget name="country" position="780,340" size="170,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="runtime_txt" position="650,370" size="130,25" font="Regular;22" transparent="1"/>
-			<widget name="runtime" position="780,370" size="410,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="votes_txt" position="650,400" size="0,0" font="Regular;22" transparent="1"/>
-			<widget name="votes" position="780,400" size="0,0" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="director_txt" position="650,400" size="130,25" font="Regular;22" transparent="1"/>
-			<widget name="director" position="780,400" size="410,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="author_txt" position="650,430" size="130,25" font="Regular;22" transparent="1"/>
-			<widget name="author" position="780,430" size="410,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="genre_txt" position="650,460" size="130,25" font="Regular;22" transparent="1"/>
-			<widget name="genre" position="780,460" size="410,25" noWrap="1" font="Regular;22" transparent="1"/>
-			<widget name="studio_txt" position="650,490" size="130,25" font="Regular;22" transparent="1"/>
-			<widget name="studio" position="780,490" size="410,50" valign="top" font="Regular;22" transparent="1"/>
-			<widget name="key_red" position="100,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_green" position="395,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_yellow" position="690,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_blue" position="985,570" size="205,25" font="Regular;20" transparent="1"/>
-			<ePixmap position="70,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="365,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="660,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="955,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+def update_scale():
+	"""Follow the current OSD size: the skin resolution can be changed without a GUI restart."""
+	global FACTOR, FONT_FACTOR  # noqa: PLW0603 - module wide scale, read by px() and scale_skin()
+	FACTOR = (getDesktop(0).size().width() if getDesktop else BASE_WIDTH) / BASE_WIDTH
+	FONT_FACTOR = FACTOR if FACTOR >= 1 else FACTOR * 1.06
+	return FACTOR
 
-	tmdbScreenPeopleSkin = """
-		<screen position="40,80" size="1200,600" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="10,10" size="1180,30" font="Regular;24" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="10,60" size="900,480" scrollbarMode="showOnDemand" transparent="1"/>
-			<widget name="cover" position="950,60" size="200,300" alphatest="blend"/>
-			<widget name="key_red" position="100,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_green" position="395,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_blue" position="985,570" size="205,25" font="Regular;20" transparent="1"/>
-			<ePixmap position="70,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="365,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="660,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="955,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
 
-	tmdbScreenPersonSkin = """
-		<screen position="40,80" size="1200,600" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="10,10" size="1180,30" font="Regular;24" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="fulldescription" position="10,60" size="900,490" font="Regular;24" transparent="1"/>
-			<widget name="cover" position="950,60" size="200,300" alphatest="blend"/>
-			<widget name="key_red" position="100,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_yellow" position="690,570" size="260,25" font="Regular;20" transparent="1"/>
-			<ePixmap position="70,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="365,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="660,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="955,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+def px(value):
+	return int(round(value * FACTOR))
 
-	tmdbScreenSeasonSkin = """
-		<screen position="40,80" size="1200,600" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="10,10" size="1180,30" font="Regular;24" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="10,60" size="480,360" scrollbarMode="showOnDemand" transparent="1"/>
-			<widget name="cover" position="525,60" size="640,360" alphatest="blend"/>
-			<widget name="data" position="10,430" size="1180,120" font="Regular;23" transparent="1"/>
-			<widget name="key_red" position="100,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_green" position="395,570" size="260,25" font="Regular;20" transparent="1"/>
-			<widget name="key_blue" position="985,570" size="205,25" font="Regular;20" transparent="1"/>
-			<ePixmap position="70,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="365,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="660,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="955,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
 
-	tmdbScreenReviewsSkin = """
-		<screen position="40,80" size="1200,600" title="TMDB - The Movie Database">
-			<ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/backdrop_dark.png" position="0,0" size="e,e" zPosition="-4" alphatest="blend"/>
-			<widget name="backdrop" position="0,0" size="e,e" zPosition="-5" alphatest="blend"/>
-			<widget name="searchinfo" position="10,10" size="1180,30" font="Regular;24" foregroundColor="#00fff000" transparent="1"/>
-			<widget name="list" position="10,60" size="400,224" scrollbarMode="showAlways" transparent="1"/>
-			<widget name="cover" position="85,300" size="250,250" alphatest="blend"/>
-			<widget name="data" position="420,60" size="770,490" font="Regular;23" transparent="1"/>
-			<widget name="key_red" position="100,570" size="260,25" font="Regular;20" transparent="1"/>
-			<ePixmap position="70,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_red.png" transparent="1" alphatest="on"/>
-			<ePixmap position="365,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_green.png" transparent="1" alphatest="on"/>
-			<ePixmap position="660,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_yellow.png" transparent="1" alphatest="on"/>
-			<ePixmap position="955,570" size="25,25" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/button_blue.png" transparent="1" alphatest="on"/>
-		</screen>"""
+# --------------------------------------------------------------------------
+# generated images
+# --------------------------------------------------------------------------
+
+def _save(img, name):
+	if not isdir(UI_CACHE):
+		makedirs(UI_CACHE, exist_ok=True)
+	path = f"{UI_CACHE}{name}"
+	if not exists(path):
+		img.save(path)
+	return path
+
+
+def make_panel(kind, width, height):
+	"""Rounded semi-transparent rectangle of the exact size. None without PIL."""
+	if Image is None or width <= 0 or height <= 0:
+		return None
+	name = f"{kind}_{width}x{height}.png"
+	if exists(f"{UI_CACHE}{name}"):
+		return f"{UI_CACHE}{name}"
+	img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+	radius = 0 if kind == "bar" else max(2, px(12))
+	ImageDraw.Draw(img).rounded_rectangle((0, 0, width - 1, height - 1), radius=radius, fill=PANEL_RGBA.get(kind, PANEL_RGBA["panel"]))
+	return _save(img, name)
+
+
+def make_overlay(width, height):
+	"""Dark vignette over the backdrop: stronger on the left and at the bottom."""
+	if Image is None:
+		return None
+	name = f"overlay_{width}x{height}.png"
+	if exists(f"{UI_CACHE}{name}"):
+		return f"{UI_CACHE}{name}"
+	small = Image.new("RGBA", (96, 54))
+	pixels = small.load()
+	for y in range(54):
+		for x in range(96):
+			alpha = 150 + int(60 * (1 - x / 95.0) ** 2) + int(45 * (y / 53.0) ** 3)
+			pixels[x, y] = (8, 10, 16, min(240, alpha))
+	return _save(small.resize((width, height), Image.BILINEAR), name)
+
+
+def make_play(size):
+	if Image is None:
+		return None
+	name = f"play_{size}.png"
+	if exists(f"{UI_CACHE}{name}"):
+		return f"{UI_CACHE}{name}"
+	big = size * 4
+	img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+	draw = ImageDraw.Draw(img)
+	draw.ellipse((0, 0, big - 1, big - 1), fill=(0, 0, 0, 150), outline=(255, 255, 255, 230), width=max(2, big // 24))
+	third = big // 3
+	draw.polygon([(third + big // 16, third - big // 20), (third + big // 16, big - third + big // 20), (big - third + big // 10, big // 2)], fill=(255, 255, 255, 240))
+	return _save(img.resize((size, size), Image.LANCZOS), name)
+
+
+# --------------------------------------------------------------------------
+# scaling
+# --------------------------------------------------------------------------
+
+def _scale_coords(match, factor):
+	parts = [int(round(int(p) * factor)) if p.strip().lstrip("-").isdigit() else p.strip() for p in match.group(2).split(",")]
+	return f'{match.group(1)}="{",".join(str(p) for p in parts)}"'
+
+
+def _panel_tag(match):
+	attrs = {key: value.strip('"') for key, value in (a.split("=", 1) for a in match.group(1).split())}
+	x, y = (int(v) for v in attrs["position"].split(","))
+	w, h = (int(v) for v in attrs["size"].split(","))
+	kind = attrs.get("kind", "panel")
+	z = attrs.get("z", "-3")
+	path = make_overlay(w, h) if kind == "overlay" else (make_play(w) if kind == "play" else make_panel(kind, w, h))
+	name = f' name="{attrs["name"]}"' if "name" in attrs else ""
+	if path:
+		tag = "widget" if name else "ePixmap"
+		return f'<{tag}{name} pixmap="{path}" position="{x},{y}" size="{w},{h}" zPosition="{z}" alphatest="blend"/>'
+	if kind == "play":
+		return ""
+	color = C_BASE if kind != "bar" else C_BLACK
+	return f'<eLabel position="{x},{y}" size="{w},{h}" backgroundColor="{color}" zPosition="{z}"/>'
+
+
+def scale_skin(xml, factor=None, font_factor=None):
+	factor = FACTOR if factor is None else factor
+	font_factor = FONT_FACTOR if font_factor is None else font_factor
+	if factor != 1 or font_factor != 1:
+		xml = sub(r'\b(position|size)="([^"]+)"', lambda m: _scale_coords(m, factor) if factor != 1 else m.group(0), xml)
+		xml = sub(r'\bfont="([^;"]+);(\d+)"', lambda m: f'font="{m.group(1)};{max(12, int(round(int(m.group(2)) * font_factor)))}"', xml)
+	return sub(r'<panel ([^>]*)/>', _panel_tag, xml)
+
+
+# --------------------------------------------------------------------------
+# building blocks (1920x1080 coordinates)
+# --------------------------------------------------------------------------
+
+def label(name, x, y, w, h, font=27, color=C_TEXT, extra=""):
+	return f'<widget name="{name}" position="{x},{y}" size="{w},{h}" font="{FONT};{font}" foregroundColor="{color}" {extra} {TRANSPARENT}/>'
+
+
+def pixmap(name, x, y, w, h, z=0):
+	return f'<widget name="{name}" position="{x},{y}" size="{w},{h}" zPosition="{z}" alphatest="blend"/>'
+
+
+def listbox(x, y, w, h, scrollbar="showOnDemand"):
+	return (f'<widget name="list" position="{x},{y}" size="{w},{h}" scrollbarMode="{scrollbar}" foregroundColor="{C_TEXT}" '
+		f'foregroundColorSelected="{C_BLACK}" backgroundColorSelected="{C_ACCENT}" {TRANSPARENT}/>')
+
+
+def panel(x, y, w, h, kind="panel", name=None, z=-3):
+	return f'<panel position="{x},{y}" size="{w},{h}" kind="{kind}" z="{z}"{f" name={chr(34)}{name}{chr(34)}" if name else ""}/>'
+
+
+SCREEN_OPEN = f'<screen position="0,0" size="1920,1080" flags="wfNoBorder" backgroundColor="{C_BASE}" title="TMDB - The Movie Database">'
+
+BACKGROUND = "\n\t".join((
+	f'<eLabel position="0,0" size="1920,1080" backgroundColor="{C_BASE}" zPosition="-6"/>',
+	'<widget name="backdrop" position="0,0" size="1920,1080" zPosition="-5" alphatest="on"/>',
+	panel(0, 0, 1920, 1080, "overlay", z=-4),
+	panel(0, 0, 1920, 100, "bar"),
+	panel(0, 1000, 1920, 80, "bar"),
+	f'<eLabel position="60,98" size="1800,2" backgroundColor="{C_ACCENT}" zPosition="-2"/>',
+	label("searchinfo", 60, 22, 1480, 60, 38, C_ACCENT, f'valign="center" {NOWRAP}'),
+	f'<widget source="global.CurrentTime" render="Label" position="1560,22" size="300,60" font="{FONT};34" foregroundColor="{C_TEXT}" '
+	f'halign="right" valign="center" {TRANSPARENT}><convert type="ClockToText">Format:%H:%M</convert></widget>',
+))
+
+BUTTON_COLORS = {"red": "#00e53935", "green": "#0043a047", "yellow": "#00fdd835", "blue": "#001e88e5"}
+BUTTON_X = {"red": 60, "green": 400, "yellow": 740, "blue": 1080}
+
+
+def buttons(keys=("red", "green", "yellow", "blue")):
+	out = []
+	for key in keys:
+		x = BUTTON_X[key]
+		out.append(f'<eLabel position="{x},1022" size="8,38" backgroundColor="{BUTTON_COLORS[key]}"/>')
+		# blue is short ("Lists", "More"): room for the key hint, which is longer in other languages
+		out.append(label(f"key_{key}", x + 20, 1018, 210 if key == "blue" else 310, 46, 30, C_TEXT, f'valign="center" {NOWRAP}'))
+	out.append(label("hint", 1320, 1018, 540, 46, 24, C_DIM, f'halign="right" valign="center" {NOWRAP}'))
+	return "\n\t".join(out)
+
+
+def screen(*parts, keys=("red", "green", "yellow", "blue")):
+	return "\n\t".join((SCREEN_OPEN, BACKGROUND) + parts + (buttons(keys), "</screen>"))
+
+
+def info_row(name, y):
+	return label(f"{name}_txt", 470, y, 210, 40, 27, C_DIM, NOWRAP) + "\n\t" + label(name, 690, y, 1170, 40, 27, C_TEXT, NOWRAP)
+
+
+# --------------------------------------------------------------------------
+# screens
+# --------------------------------------------------------------------------
+
+_SEARCH = screen(
+	panel(40, 115, 1080, 870), listbox(60, 125, 1040, 850),
+	panel(1140, 115, 740, 870),
+	pixmap("cover", 1160, 135, 320, 480),
+	label("title_txt", 1500, 135, 360, 36, 25, C_DIM), label("title", 1500, 171, 360, 80, 28),
+	label("date_txt", 1500, 265, 360, 36, 25, C_DIM), label("date", 1500, 301, 360, 40, 28, extra=NOWRAP),
+	label("lang_txt", 1500, 355, 360, 36, 25, C_DIM), label("lang", 1500, 391, 360, 40, 28, extra=NOWRAP),
+	label("rating_txt", 1500, 445, 360, 36, 25, C_DIM), label("rating", 1500, 481, 360, 40, 28, C_ACCENT, NOWRAP),
+	label("overview", 1160, 635, 700, 335, 27),
+)
+
+_CAST_STRIP = "\n\t".join(
+	pixmap(f"castpic{i}", 460 + i * 200, 848, 90, 135) + "\n\t" + label(f"castname{i}", 556 + i * 200, 848, 100, 135, 20, extra='valign="center"')
+	for i in range(7))
+
+_MOVIE = screen(
+	pixmap("cover", 60, 120, 360, 540),
+	f'<ePixmap position="55,680" size="130,130" pixmap="{PIC}star.png" scale="1" alphatest="blend"/>',
+	label("rating", 55, 727, 130, 40, 32, C_BLACK, 'halign="center" zPosition="2"'),
+	label("votes_brackets", 40, 812, 160, 32, 24, extra='halign="center"'),
+	label("fsk", 250, 680, 130, 130, 30, extra='halign="center" valign="center"'),
+	pixmap("fsklogo", 250, 680, 130, 130),
+	panel(40, 852, 400, 140, "card"),
+	pixmap("trailerpic", 50, 862, 213, 120, 1),
+	panel(132, 898, 48, 48, "play", name="trailerplay", z=2),
+	label("trailer", 275, 862, 160, 120, 22, extra='valign="center"'),
+	panel(450, 115, 1430, 870),
+	info_row("year", 125), info_row("runtime", 165), info_row("country", 205), info_row("genre", 245),
+	info_row("director", 285), info_row("author", 325), info_row("studio", 365), info_row("extra", 405),
+	info_row("providers", 445),
+	'<eLabel position="470,492" size="1390,1" backgroundColor="#00505860"/>',
+	label("fulldescription", 470, 502, 1390, 330, 27),
+	'<eLabel position="470,838" size="1390,1" backgroundColor="#00505860"/>',
+	_CAST_STRIP,
+)
+
+_CAST = screen(
+	panel(40, 115, 980, 870), listbox(60, 125, 940, 850),
+	panel(1040, 115, 840, 870, "card"),
+	pixmap("cover", 1060, 135, 300, 450),
+	label("name", 1380, 135, 480, 90, 34, C_ACCENT),
+	label("role", 1380, 230, 480, 80, 26, C_TEXT),
+	label("facts", 1380, 320, 480, 265, 24, C_DIM),
+	'<eLabel position="1060,600" size="800,1" backgroundColor="#00505860"/>',
+	label("data", 1060, 612, 800, 360, 25),
+)
+
+_PERSON = screen(
+	panel(40, 115, 1360, 870), label("fulldescription", 60, 125, 1320, 850, 28),
+	panel(1420, 115, 460, 870, "card"),
+	pixmap("cover", 1450, 135, 400, 600),
+	label("data", 1440, 750, 420, 230, 24, C_DIM),
+	keys=("red", "yellow"),
+)
+
+_SEASON = screen(
+	panel(40, 115, 860, 560), listbox(60, 125, 820, 540),
+	panel(920, 115, 960, 560, "card"), pixmap("cover", 940, 135, 920, 520),
+	panel(40, 690, 1840, 295),
+	label("info", 60, 700, 1800, 40, 27, C_ACCENT, NOWRAP),
+	label("data", 60, 745, 1800, 232, 27),
+	keys=("red", "green", "blue"),
+)
+
+_REVIEWS = screen(
+	panel(40, 115, 620, 870, name="listpanel"), listbox(55, 125, 590, 850, "showAlways"),
+	panel(680, 115, 1200, 870, "card"),
+	pixmap("cover", 705, 140, 150, 150),
+	label("author", 880, 140, 980, 50, 36, C_ACCENT, NOWRAP),
+	label("rating", 880, 195, 980, 44, 30, C_TEXT, NOWRAP),
+	label("date", 880, 245, 980, 40, 24, C_DIM, NOWRAP),
+	'<eLabel position="705,305" size="1150,1" backgroundColor="#00505860"/>',
+	label("data", 705, 320, 1155, 650, 28),
+	label("empty", 680, 400, 1200, 300, 34, C_DIM, 'halign="center" valign="center"'),
+	keys=("red",),
+)
+
+RAW_SKINS = {
+	"TmdbScreen": _SEARCH,
+	"TmdbScreenMovie": _MOVIE,
+	"TmdbScreenCast": _CAST,
+	"TmdbScreenPerson": _PERSON,
+	"TmdbScreenSeason": _SEASON,
+	"TmdbScreenReviews": _REVIEWS,
+}
+
+_CACHE = {}
+
+
+def get_skin(name):
+	"""Skin XML scaled to the current OSD size, built (and its PNGs generated) once per size."""
+	key = (name, update_scale())
+	if key not in _CACHE:
+		_CACHE[key] = scale_skin(RAW_SKINS[name])
+	return _CACHE[key]
+
+
+def list_fonts():
+	"""Font sizes of the first and second list line at the current scale."""
+	return max(14, int(round(32 * FONT_FACTOR))), max(12, int(round(24 * FONT_FACTOR)))
+
+
+def item_height(two_lines=False):
+	return px(78 if two_lines else 46)
+
+
+update_scale()

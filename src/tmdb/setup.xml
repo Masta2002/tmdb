@@ -1,11 +1,15 @@
 <setupxml>
 	<setup key="TMDB" showOpenWebIF="1" title="TMDB Settings">
+		<item level="0" text="Language:" description="Language used for titles, descriptions and trailers">config.plugins.tmdb.lang</item>
+		<item level="0" text="Country (age rating / streaming):" description="Country used for the age rating, the local release date and the streaming providers">config.plugins.tmdb.region</item>
+		<item level="0" text="Show details if single result" description="Open the details directly when the search finds only one result">config.plugins.tmdb.firsthit</item>
+		<item level="0" text="Show backdrop images" description="Download and show the background image (disable on slow boxes)">config.plugins.tmdb.backdrop</item>
+		<item level="0" text="Show cast photos" description="Show the photos of the main actors in the details screen">config.plugins.tmdb.castpics</item>
 		<item level="0" text="Cover and Backdrop Resolution:" description="Cover and Backdrop Resolution">config.plugins.tmdb.themoviedb_coversize</item>
-		<item level="0" text="Language:" description="Language">config.plugins.tmdb.lang</item>
-		<item level="0" text="Show details if single result" description="Show details if single result">config.plugins.tmdb.firsthit</item>
-		<item level="0" text="Cover Resolution:" description="Cover Resolution">config.plugins.tmdb.coverQuality</item>
-		<item level="0" text="Backdrop Resolution:" description="Backdrop Resolution">config.plugins.tmdb.backdropQuality</item>
-		<item level="0" text="Check SSL certificate:" description="Check SSL certificate">config.plugins.tmdb.cert</item>
-		<item level="0" text="TMDB API Key:" description="TMDB API Key">config.plugins.tmdb.apiKey</item>
+		<item level="1" text="Cover Resolution:" description="Resolution of the cover saved next to the recording">config.plugins.tmdb.coverQuality</item>
+		<item level="1" text="Backdrop Resolution:" description="Resolution of the backdrop saved next to the recording">config.plugins.tmdb.backdropQuality</item>
+		<item level="1" text="Include adult content" description="Include adult content in the search results">config.plugins.tmdb.adult</item>
+		<item level="1" text="Check SSL certificate:" description="Check SSL certificate">config.plugins.tmdb.cert</item>
+		<item level="1" text="TMDB API Key:" description="'intern' uses the built-in key. You can enter your own v3 API key or v4 read access token from themoviedb.org">config.plugins.tmdb.apiKey</item>
 	</setup>
 </setupxml>

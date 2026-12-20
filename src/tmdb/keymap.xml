@@ -26,6 +26,10 @@
 		<key id="KEY_INFO" mapto="eventview" flags="b" />
 		<key id="KEY_TEXT" mapto="startTeletext" flags="b" />
 		<key id="KEY_VIDEO" mapto="showMovies" flags="b" />
+		<key id="KEY_PLAY" mapto="play" flags="m" />
+		<key id="KEY_PLAYPAUSE" mapto="play" flags="m" />
+		<key id="KEY_FASTFORWARD" mapto="nextMarker" flags="m" />
+		<key id="KEY_REWIND" mapto="prevMarker" flags="m" />
 		<key id="KEY_SUBTITLE" mapto="showSubtitle" flags="m" />
 		
 		<key id="KEY_1" mapto="1" flags="m" />
