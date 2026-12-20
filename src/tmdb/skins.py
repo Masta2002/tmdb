@@ -120,6 +120,17 @@ def make_play(size):
 	return _save(img.resize((size, size), Image.LANCZOS), name)
 
 
+def make_logo(width, height):
+	"""TMDB logo of the title bar, resized from pic/tmdb_logo.png for a sharp picture at every OSD size."""
+	if Image is None or not exists(f"{PIC}tmdb_logo.png"):
+		return None
+	name = f"logo_{width}x{height}.png"
+	if exists(f"{UI_CACHE}{name}"):
+		return f"{UI_CACHE}{name}"
+	with Image.open(f"{PIC}tmdb_logo.png") as src:
+		return _save(src.convert("RGBA").resize((width, height), Image.LANCZOS), name)
+
+
 # --------------------------------------------------------------------------
 # scaling
 # --------------------------------------------------------------------------
@@ -135,12 +146,13 @@ def _panel_tag(match):
 	w, h = (int(v) for v in attrs["size"].split(","))
 	kind = attrs.get("kind", "panel")
 	z = attrs.get("z", "-3")
-	path = make_overlay(w, h) if kind == "overlay" else (make_play(w) if kind == "play" else make_panel(kind, w, h))
+	makers = {"overlay": lambda: make_overlay(w, h), "play": lambda: make_play(w), "logo": lambda: make_logo(w, h)}
+	path = makers.get(kind, lambda: make_panel(kind, w, h))()
 	name = f' name="{attrs["name"]}"' if "name" in attrs else ""
 	if path:
 		tag = "widget" if name else "ePixmap"
 		return f'<{tag}{name} pixmap="{path}" position="{x},{y}" size="{w},{h}" zPosition="{z}" alphatest="blend"/>'
-	if kind == "play":
+	if kind in ("play", "logo"):
 		return ""
 	color = C_BASE if kind != "bar" else C_BLACK
 	return f'<eLabel position="{x},{y}" size="{w},{h}" backgroundColor="{color}" zPosition="{z}"/>'
@@ -185,7 +197,8 @@ BACKGROUND = "\n\t".join((
 	panel(0, 0, 1920, 100, "bar"),
 	panel(0, 1000, 1920, 80, "bar"),
 	f'<eLabel position="60,98" size="1800,2" backgroundColor="{C_ACCENT}" zPosition="-2"/>',
-	label("searchinfo", 60, 22, 1480, 60, 38, C_ACCENT, f'valign="center" {NOWRAP}'),
+	panel(60, 39, 197, 26, "logo", z=-1),  # TMDB logo (486x64 source), also the attribution TMDB asks for
+	label("searchinfo", 281, 22, 1259, 60, 38, C_ACCENT, f'valign="center" {NOWRAP}'),
 	f'<widget source="global.CurrentTime" render="Label" position="1560,22" size="300,60" font="{FONT};34" foregroundColor="{C_TEXT}" '
 	f'halign="right" valign="center" {TRANSPARENT}><convert type="ClockToText">Format:%H:%M</convert></widget>',
 ))

@@ -523,7 +523,7 @@ class TmdbBase(Screen, HelpableScreen):
 
 	def fail(self, error=None):
 		print(f"[TMDB] request failed: {error}")
-		self.set_status(status(T_FAIL))
+		self.set_status(T_FAIL)
 
 	# ---------------------------------------------------------------- pictures
 	def image_url(self, path, size=None):
@@ -610,7 +610,7 @@ class TmdbBase(Screen, HelpableScreen):
 			self.session.open(MessageBox, _("To play trailers install yt-dlp:\nopkg install python3-yt-dlp"), MessageBox.TYPE_INFO)
 			return
 		self.resolving = True
-		self.set_status(status(_("Loading trailer...")))
+		self.set_status(_("Loading trailer..."))
 
 		def start(stream, error):
 			self.resolving = False
@@ -714,7 +714,7 @@ class TmdbScreen(TmdbBase):
 		if choice[1] in RELATED_LISTS:
 			row = self.current()
 			if not row or row["media"] == PERSON:
-				self.set_status(status(_("Select a movie or series first")))
+				self.set_status(_("Select a movie or series first"))
 				return
 			self.ref = {"id": row["id"], "media": row["media"], "title": row["title"]}
 		self.results = None
@@ -724,7 +724,7 @@ class TmdbScreen(TmdbBase):
 		self.search()
 
 	def search(self):
-		self.set_status(status(_("Search for %s ...") % self.text if self.mode == DEFAULT else T_LOADING))
+		self.set_status(_("Search for %s ...") % self.text if self.mode == DEFAULT else T_LOADING)
 		self.request += 1
 		request = self.request
 
@@ -797,9 +797,9 @@ class TmdbScreen(TmdbBase):
 		if not self.rows:
 			self["overview"].setText("")
 			self.show_pic("cover", NO_COVER)
-			self.set_status(status(_("No results for %s") % self.text))
+			self.set_status(_("No results for %s") % self.text)
 			return
-		self.set_status(status(self.list_header()))
+		self.set_status(self.list_header())
 		self.selection_changed()
 		self.maybe_auto_open()
 
@@ -960,7 +960,7 @@ class TmdbScreenMovie(TmdbBase):
 
 	def start(self):
 		self["hint"].setText(_("INFO: reviews   3: images   5: more"))
-		self.set_status(status(T_LOADING))
+		self.set_status(T_LOADING)
 		self.show_pic("cover", self.cover_name)
 		self.show_backdrop(self.backdrop)
 		self.run_bg(self.fetch, self.got_details, lang())
@@ -1393,7 +1393,7 @@ class TmdbScreenPerson(TmdbBase):
 		if self.credits:
 			self.session.open(TmdbScreen, self.mname, results=self.credits, keep_temp=True, title=f"{_('Filmography')} - {self.mname}")
 		else:
-			self.set_status(status(_("No acting credits found")))
+			self.set_status(_("No acting credits found"))
 
 	def exit(self):
 		self.close(True)
