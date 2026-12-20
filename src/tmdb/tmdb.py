@@ -638,17 +638,17 @@ class TmdbScreen(TmdbBase):
 	scroll_widget = "overview"
 
 	LISTS = (
-		(TRENDING, "Trending today"),
-		(CURRENT_MOVIES, "Current movies in cinemas"),
-		(UPCOMING_MOVIES, "Upcoming movies"),
-		(POPULAR_MOVIES, "Popular movies"),
-		(BEST_RATED_MOVIES, "Best rated movies"),
-		(TV_POPULAR, "Popular series"),
-		(TV_TOP_RATED, "Best rated series"),
-		(TV_ON_THE_AIR, "Series on the air"),
-		(TV_AIRING_TODAY, "Series airing today"),
-		(SIMILAR_MOVIES, "Similar movies"),
-		(RECOMENDED_MOVIES, "Recommendations"),
+		(TRENDING, _("Trending today")),
+		(CURRENT_MOVIES, _("Current movies in cinemas")),
+		(UPCOMING_MOVIES, _("Upcoming movies")),
+		(POPULAR_MOVIES, _("Popular movies")),
+		(BEST_RATED_MOVIES, _("Best rated movies")),
+		(TV_POPULAR, _("Popular series")),
+		(TV_TOP_RATED, _("Best rated series")),
+		(TV_ON_THE_AIR, _("Series on the air")),
+		(TV_AIRING_TODAY, _("Series airing today")),
+		(SIMILAR_MOVIES, _("Similar movies")),
+		(RECOMENDED_MOVIES, _("Recommendations")),
 	)
 
 	def __init__(self, session, text="", path="", results=None, keep_temp=False, browse=False, media=MOVIE, keepTemp=False, title="", related=None):  # noqa: N803 - keepTemp: old keyword
@@ -705,7 +705,7 @@ class TmdbScreen(TmdbBase):
 
 	# ---------------------------------------------------------------- data
 	def menu(self):
-		options = [(_(title), mode) for mode, title in self.LISTS]
+		options = [(title, mode) for mode, title in self.LISTS]
 		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=_("Choose a movie list"), list=options)
 
 	def menu_callback(self, choice):
