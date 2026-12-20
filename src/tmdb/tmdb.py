@@ -41,6 +41,7 @@ from Screens.VirtualKeyBoard import VirtualKeyBoard
 from enigma import eServiceReference, eListboxPythonMultiContent, ePicLoad, eSize, eTimer, gFont, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER
 
 from requests import get, Session
+import tmdbsimple as tmdb
 from twisted.internet import reactor
 
 from .__init__ import _, ngettext, __version__
@@ -53,8 +54,11 @@ try:
 except ImportError:
 	Image = None
 
-API_BASE = "https://api.themoviedb.org/3/"
-API = {"session": Session(), "key": "", "bearer": False}
+SESSION = Session()
+tmdb.REQUESTS_SESSION = SESSION
+tmdb.REQUESTS_TIMEOUT = (5, 30)
+# v4 read access tokens need tmdbsimple >= 2.9.8
+BEARER_SUPPORT = hasattr(tmdb, "USE_BEARER_AUTH")
 INTERNAL_KEY = b64decode('ZDQyZTZiODIwYTE1NDFjYzY5Y2U3ODk2NzFmZWJhMzk=').decode()
 
 PLUGIN_DIR = "/usr/lib/enigma2/python/Plugins/Extensions/tmdb/"
@@ -62,8 +66,13 @@ PIC_DIR = f"{PLUGIN_DIR}pic/"
 NO_COVER = f"{PIC_DIR}no_cover.png"
 NO_COVER_P = f"{PIC_DIR}no_cover_p.png"
 TEMP_DIR = "/tmp/tmdb/"
-# the feed packages ship ytresolve.pyc only: python3 runs a .pyc file just as well
-YT_HELPER = next((f"{PLUGIN_DIR}ytresolve.{ext}" for ext in ("py", "pyc") if exists(f"{PLUGIN_DIR}ytresolve.{ext}")), None)
+# yt-dlp command line (fallback after the player API): one single (audio+video) http
+# stream up to 1080p, yt-dlp's default clients. They need the JavaScript challenge:
+# the first JS runtime found is used (slow on receivers).
+YT_DLP_ARGS = ("-m", "yt_dlp", "--ignore-config", "--no-cache-dir", "--no-playlist",
+	"--socket-timeout", "15", "-f", "b[height<=1080][protocol^=http]/b[height<=1080]/b/best", "-j")
+YT_DLP_TIMEOUT = 150
+JS_RUNTIMES = (("deno", "deno"), ("node", "node"), ("bun", "bun"), ("quickjs", "qjs"))
 MOVIE = "movie"
 TV = "tv"
 PERSON = "person"
@@ -183,9 +192,11 @@ def apply_settings(*_args):
 	key = config.plugins.tmdb.apiKey.value.strip()
 	if not key or key == "intern":
 		key = INTERNAL_KEY
-	API["key"] = key
-	API["bearer"] = len(key) > 40  # v4 read access token
-	API["session"].verify = config.plugins.tmdb.cert.value
+	tmdb.API_KEY = key
+	tmdb.USE_BEARER_AUTH = len(key) > 40  # v4 read access token
+	if tmdb.USE_BEARER_AUTH and not BEARER_SUPPORT:
+		print("[TMDB] a v4 read access token needs tmdbsimple 2.9.8 or newer, use the v3 API key")
+	SESSION.verify = config.plugins.tmdb.cert.value
 
 
 def lang():
@@ -200,21 +211,35 @@ def video_languages():
 	return f"{lang()},en,null"
 
 
-def api_get(path, **params):
-	"""GET https://api.themoviedb.org/3/<path> -> json (independent of the tmdbsimple version)."""
-	headers = {"Accept": "application/json"}
-	if API["bearer"]:
-		headers["Authorization"] = f"Bearer {API['key']}"
+def media_api(media, item_id):
+	"""tmdbsimple object of a movie or a series."""
+	return tmdb.TV(item_id) if media == TV else tmdb.Movies(item_id)
+
+
+def tv_credits(item_id, language):
+	"""Credits of all seasons, else the last season's."""
+	api = tmdb.TV(item_id)
+	try:
+		if hasattr(api, "aggregate_credits"):
+			return api.aggregate_credits(language=language)
+		# tmdbsimple < 2.9.8: as part of the details
+		data = api.info(language=language, append_to_response="aggregate_credits").get("aggregate_credits")
+		if data:
+			return data
+	except Exception as err:  # older API proxies: plain credits
+		print(f"[TMDB] aggregate_credits failed, using credits: {err}")
+	return tmdb.TV(item_id).credits(language=language)
+
+
+def english_info(media, item_id, season=None, episode=None):
+	"""English details of a movie, series, season or episode (overview fallback)."""
+	if episode is not None:
+		api = tmdb.TV_Episodes(item_id, season, episode)
+	elif season is not None:
+		api = tmdb.TV_Seasons(item_id, season)
 	else:
-		params["api_key"] = API["key"]
-	params = {k: (str(v).lower() if isinstance(v, bool) else v) for k, v in params.items() if v is not None}
-	response = API["session"].get(f"{API_BASE}{path}", params=params, headers=headers, timeout=(5, 30))
-	response.raise_for_status()
-	return response.json()
-
-
-def media_path(media, item_id, sub_path=""):
-	return f"{TV if media == TV else MOVIE}/{item_id}{f'/{sub_path}' if sub_path else ''}"
+		api = media_api(media, item_id)
+	return api.info(language="en")
 
 
 def run_async(func, callback, *args, **kwargs):
@@ -257,22 +282,96 @@ def python_binary():
 
 
 def trailer_support():
-	"""yt-dlp (or youtube_dl) installed? Checked without importing it."""
-	return bool(python_binary()) and bool(YT_HELPER) and any(find_spec(name) for name in ("yt_dlp", "youtube_dl"))
+	"""yt-dlp installed? Checked without importing it."""
+	return bool(python_binary()) and find_spec("yt_dlp") is not None
 
 
 TRAILER_SUPPORT = trailer_support()
 
 
-def resolve_trailer(url):
-	"""Stream url of a YouTube video. yt-dlp runs in its own process: it can use a lot of
-	CPU and memory and must not block or bloat enigma2."""
-	result = subprocess.run([python_binary(), YT_HELPER, url], capture_output=True, text=True, timeout=120, check=False)
+def js_runtime_args():
+	for runtime, binary in JS_RUNTIMES:
+		path = shutil.which(binary)
+		if path:
+			return ["--js-runtimes", f"{runtime}:{path}"]
+	return []
+
+
+def youtube_android(url):
+	"""-> {"url", "user_agent"} from the YouTube player API as the Android app: no yt-dlp, no JavaScript."""
+	body, headers = td.youtube_player_request(url.rsplit("v=", 1)[-1], lang())
+	response = SESSION.post(td.YOUTUBE_PLAYER_API, data=json.dumps(body), headers=headers, timeout=(5, 15))
+	response.raise_for_status()
+	stream, reason = td.youtube_stream(response.json())
+	if not stream:
+		raise RuntimeError(reason)
+	return {"url": stream, "user_agent": ""}
+
+
+def run_yt_dlp(url):
+	"""-> {"url", "user_agent"} of yt-dlp's stream. yt-dlp runs in its own process: it can
+	use a lot of CPU and memory and must not block or bloat enigma2."""
+	command = [python_binary(), *YT_DLP_ARGS, *js_runtime_args()]
+	if shutil.which("nice"):  # below enigma2's priority
+		command = ["nice", "-n", "10", *command]
+	try:
+		result = subprocess.run([*command, "--", url], capture_output=True, text=True, timeout=YT_DLP_TIMEOUT, check=False)
+	except subprocess.TimeoutExpired:
+		raise RuntimeError("yt-dlp timeout") from None
 	lines = [line for line in result.stdout.splitlines() if line.startswith("{")]
-	if result.returncode != 0 or not lines:
-		error = (result.stderr.strip().splitlines() or ["yt-dlp error"])[-1]
+	found = td.single_stream(json.loads(lines[-1])) if result.returncode == 0 and lines else None
+	if not found:
+		error = (result.stderr.strip().splitlines() or ["no playable format"])[-1]
 		raise RuntimeError(error.replace("ERROR: ", ""))
-	return player_url(json.loads(lines[-1]))
+	return found
+
+
+def stream_ok(stream):
+	"""Does the server deliver the stream? googlevideo refuses some urls (403) that look valid."""
+	headers = {"Range": "bytes=0-1023"}
+	if stream["user_agent"]:
+		headers["User-Agent"] = stream["user_agent"]
+	try:
+		with SESSION.get(stream["url"], headers=headers, timeout=(5, 10), stream=True) as response:
+			return response.status_code in (200, 206)
+	except OSError as err:  # also the requests errors
+		print(f"[TMDB] stream check: {err}")
+		return False
+
+
+def resolve_trailer(url):
+	"""Stream url of a YouTube video, each stream checked before the player gets it: the player
+	API as the Android app first (fast), then yt-dlp (JavaScript challenge, slow on receivers)."""
+	attempts = [("android app", youtube_android)]
+	if TRAILER_SUPPORT:
+		attempts.append(("yt-dlp", run_yt_dlp))
+	error = "no playable stream"
+	for name, attempt in attempts:
+		try:
+			stream = attempt(url)
+		except (RuntimeError, ValueError, OSError) as err:  # try the next way
+			error = str(err)
+			print(f"[TMDB] trailer {name}: {error}")
+			continue
+		if stream_ok(stream):
+			print(f"[TMDB] trailer {name}: ok")
+			return player_url(stream)
+		error = _("YouTube refused the stream.")
+		print(f"[TMDB] trailer {name}: stream refused")
+	raise RuntimeError(error)
+
+
+def imdb_stream(url):
+	"""IMDb video url to play: the best variant of an HLS master playlist, else the url itself."""
+	if ".m3u8" not in url:
+		return url
+	try:
+		response = SESSION.get(url, timeout=(4, 10))
+		response.raise_for_status()
+		return td.best_hls_variant(response.text, url) or url
+	except (ValueError, OSError) as err:  # play the master playlist
+		print(f"[TMDB] IMDb playlist failed: {err}")
+		return url
 
 
 IMDB_HEADERS = {
@@ -289,7 +388,7 @@ def imdb_videos(imdb_id):
 		return []
 	for query in td.imdb_video_queries(imdb_id):
 		try:
-			response = API["session"].post(td.IMDB_GRAPHQL, data=json.dumps({"query": query}), headers=IMDB_HEADERS, timeout=(4, 10))
+			response = SESSION.post(td.IMDB_GRAPHQL, data=json.dumps({"query": query}), headers=IMDB_HEADERS, timeout=(4, 10))
 			answer = response.json()
 		except (ValueError, OSError) as err:  # network / json error: the other queries would fail the same way
 			print(f"[TMDB] IMDb videos query failed: {err}")
@@ -303,10 +402,10 @@ def imdb_videos(imdb_id):
 
 def all_videos(media, item_id, imdb_id, language):
 	"""IMDb videos first (they play directly), then TMDB's YouTube videos."""
-	path = media_path(media, item_id)
-	data = api_get(f"{path}/videos", language=language, include_video_language=video_languages())
+	api = media_api(media, item_id)
+	data = api.videos(language=language, include_video_language=video_languages())
 	if not imdb_id:
-		imdb_id = api_get(f"{path}/external_ids").get("imdb_id")
+		imdb_id = api.external_ids().get("imdb_id")
 	return imdb_videos(imdb_id) + td.parse_videos(data.get(td.K_RESULTS, []))
 
 
@@ -604,10 +703,8 @@ class TmdbBase(Screen, HelpableScreen):
 			self.session.open(MessageBox, _("Stop the running movie first."), MessageBox.TYPE_INFO, timeout=5)
 			return
 		if video.get("source") == "imdb":
-			self.open_player(video["url"], title)
-			return
-		if not TRAILER_SUPPORT:
-			self.session.open(MessageBox, _("To play trailers install yt-dlp:\nopkg install python3-yt-dlp"), MessageBox.TYPE_INFO)
+			self.resolving = True
+			self.run_bg(imdb_stream, lambda url, error: self.imdb_ready(url or video["url"], title), video["url"])
 			return
 		self.resolving = True
 		self.set_status(_("Loading trailer..."))
@@ -621,6 +718,10 @@ class TmdbBase(Screen, HelpableScreen):
 				return
 			self.open_player(stream, title)
 		self.run_bg(resolve_trailer, start, video["url"])
+
+	def imdb_ready(self, url, title):
+		self.resolving = False
+		self.open_player(url, title)
 
 
 class TmdbConfigScreen(Setup):
@@ -746,7 +847,7 @@ class TmdbScreen(TmdbBase):
 		adult = config.plugins.tmdb.adult.value
 
 		def search(query, query_lang):
-			return api_get("search/multi", query=query, language=query_lang, page=page, include_adult=adult)
+			return tmdb.Search().multi(query=query, language=query_lang, page=page, include_adult=adult)
 		data = search(self.text, language)
 		if not data.get(td.K_RESULTS) and language != "en":
 			data = search(self.text, "en")
@@ -759,22 +860,32 @@ class TmdbScreen(TmdbBase):
 		return data
 
 	def fetch_related(self, mode, page, language):
-		kind = "recommendations" if mode == RECOMENDED_MOVIES else "similar"
-		return api_get(media_path(self.ref["media"], self.ref["id"], kind), page=page, language=language)
+		api = media_api(self.ref["media"], self.ref["id"])
+		if mode == RECOMENDED_MOVIES:
+			return api.recommendations(page=page, language=language)
+		similar = api.similar if self.ref["media"] == TV else api.similar_movies
+		return similar(page=page, language=language)
 
 	@staticmethod
 	def fetch_list(mode, page, language):
-		paths = {
-			TRENDING: ("trending/all/day", False), CURRENT_MOVIES: ("movie/now_playing", True),
-			UPCOMING_MOVIES: ("movie/upcoming", True), POPULAR_MOVIES: ("movie/popular", True),
-			BEST_RATED_MOVIES: ("movie/top_rated", False), TV_POPULAR: ("tv/popular", False),
-			TV_TOP_RATED: ("tv/top_rated", False), TV_ON_THE_AIR: ("tv/on_the_air", False),
-			TV_AIRING_TODAY: ("tv/airing_today", False),
+		lists = {
+			TRENDING: (lambda: tmdb.Trending("all", "day").info, False),
+			CURRENT_MOVIES: (lambda: tmdb.Movies().now_playing, True),
+			UPCOMING_MOVIES: (lambda: tmdb.Movies().upcoming, True),
+			POPULAR_MOVIES: (lambda: tmdb.Movies().popular, True),
+			BEST_RATED_MOVIES: (lambda: tmdb.Movies().top_rated, False),
+			TV_POPULAR: (lambda: tmdb.TV().popular, False),
+			TV_TOP_RATED: (lambda: tmdb.TV().top_rated, False),
+			TV_ON_THE_AIR: (lambda: tmdb.TV().on_the_air, False),
+			TV_AIRING_TODAY: (lambda: tmdb.TV().airing_today, False),
 		}
-		if mode not in paths:
+		if mode not in lists:
 			return {}
-		path, regional = paths[mode]
-		return api_get(path, page=page, language=language, region=region() if regional else None)
+		method, regional = lists[mode]
+		params = {"page": page, "language": language}
+		if regional:
+			params["region"] = region()
+		return method()(**params)
 
 	def list_media(self):
 		if self.mode in TV_LISTS:
@@ -845,7 +956,7 @@ class TmdbScreen(TmdbBase):
 		if config.plugins.tmdb.backdrop.value and row["backdrop"]:
 			self.fetch_pic("backdrop", td.image_url(row["backdrop"], "w780"), f"{TEMP_DIR}{row['media']}-{row['id']}-backdrop780.jpg", check=still_selected)
 		if not row["overview"] and row["media"] != PERSON and lang() != "en":
-			self.run_bg(api_get, lambda data, err: self.got_english(row, data), media_path(row["media"], row["id"]), language="en")
+			self.run_bg(english_info, lambda data, err: self.got_english(row, data), row["media"], row["id"])
 
 	def got_english(self, row, data):
 		row["overview"] = ((data or {}).get(td.K_OVERVIEW) or "").strip() or T_NO_DESCRIPTION
@@ -970,10 +1081,10 @@ class TmdbScreenMovie(TmdbBase):
 		append.append("release_dates" if self.movie else "content_ratings")
 		if not self.movie:
 			append.append("aggregate_credits")
-		path = media_path(self.media, self.item_id)
-		data = api_get(path, language=language, append_to_response=",".join(append), include_video_language=video_languages())
+		api = media_api(self.media, self.item_id)
+		data = api.info(language=language, append_to_response=",".join(append), include_video_language=video_languages())
 		if language != "en" and not data.get(td.K_OVERVIEW):
-			data[td.K_OVERVIEW] = api_get(path, language="en").get(td.K_OVERVIEW, "")
+			data[td.K_OVERVIEW] = english_info(self.media, self.item_id).get(td.K_OVERVIEW, "")
 		return data
 
 	def imdb_id(self):
@@ -1132,7 +1243,7 @@ class TmdbScreenMovie(TmdbBase):
 
 	def fetch_collection(self, language):
 		collection = self.details.get("belongs_to_collection") or {}
-		parts = api_get(f"collection/{collection.get('id')}", language=language).get("parts", [])
+		parts = tmdb.Collections(collection.get("id")).info(language=language).get("parts", [])
 		parts.sort(key=lambda part: part.get(td.K_RELEASE) or "9999")
 		return {td.K_RESULTS: parts, "total_pages": 1}
 
@@ -1231,12 +1342,8 @@ class TmdbScreenCast(TmdbBase):
 
 	def fetch(self, language):
 		if self.media == MOVIE:
-			return api_get(media_path(MOVIE, self.item_id, "credits"), language=language)
-		try:
-			return api_get(media_path(TV, self.item_id, "aggregate_credits"), language=language)
-		except Exception as err:  # older API proxies: plain credits
-			print(f"[TMDB] aggregate_credits failed, using credits: {err}")
-			return api_get(media_path(TV, self.item_id, "credits"), language=language)
+			return tmdb.Movies(self.item_id).credits(language=language)
+		return tv_credits(self.item_id, language)
 
 	def got_data(self, data, error):
 		if error or not data:
@@ -1306,9 +1413,9 @@ class TmdbScreenCast(TmdbBase):
 
 	@staticmethod
 	def fetch_person(pid, language):
-		data = api_get(f"person/{pid}", language=language, append_to_response="external_ids")
+		data = tmdb.People(pid).info(language=language, append_to_response="external_ids")
 		if not data.get("biography") and language != "en":
-			data["biography"] = api_get(f"person/{pid}", language="en").get("biography", "")
+			data["biography"] = tmdb.People(pid).info(language="en").get("biography", "")
 		return data
 
 	def got_person(self, person, data):
@@ -1353,12 +1460,11 @@ class TmdbScreenPerson(TmdbBase):
 		self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):
-		path = f"person/{self.pid}"
-		data = api_get(path, language=language, append_to_response="combined_credits,external_ids")
+		data = tmdb.People(self.pid).info(language=language, append_to_response="combined_credits,external_ids")
 		if not (data.get("combined_credits") or {}).get("cast") and language != "en":
-			data["combined_credits"] = api_get(f"{path}/combined_credits", language="en")
+			data["combined_credits"] = tmdb.People(self.pid).combined_credits(language="en")
 		if not data.get("biography") and language != "en":
-			data["biography"] = api_get(path, language="en").get("biography", "")
+			data["biography"] = tmdb.People(self.pid).info(language="en").get("biography", "")
 		return data
 
 	def got_data(self, person, error):
@@ -1432,12 +1538,12 @@ class TmdbScreenSeason(TmdbBase):
 		self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):
-		info = self.info or api_get(media_path(TV, self.item_id), language=language)
+		info = self.info or tmdb.TV(self.item_id).info(language=language)
 		out = []
 		for season in info.get("seasons", []):
 			number = season[td.K_SEASON_NO]
 			try:
-				data = api_get(media_path(TV, self.item_id, f"season/{number}"), language=language)
+				data = tmdb.TV_Seasons(self.item_id, number).info(language=language)
 			except Exception as err:  # keep the other seasons
 				print(f"[TMDB] Error load season {number}: {err}")
 				continue
@@ -1508,10 +1614,7 @@ class TmdbScreenSeason(TmdbBase):
 		self.later(lambda: self.fetch_pic("cover", entry["cover"], file_name, NO_COVER, lambda: self.current() is entry))
 		if not entry["overview"] and lang() != "en" and not entry.get("english"):
 			entry["english"] = True
-			sub_path = f"season/{entry['season']}"
-			if entry["episode"] is not None:
-				sub_path += f"/episode/{entry['episode']}"
-			self.run_bg(api_get, lambda data, err: self.got_english(entry, data), media_path(TV, self.item_id, sub_path), language="en")
+			self.run_bg(english_info, lambda data, err: self.got_english(entry, data), TV, self.item_id, entry["season"], entry["episode"])
 
 	def got_english(self, entry, data):
 		entry["overview"] = ((data or {}).get(td.K_OVERVIEW) or "").strip()
@@ -1557,10 +1660,9 @@ class TmdbScreenReviews(TmdbBase):
 		self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):
-		path = media_path(self.media, self.item_id, "reviews")
-		data = api_get(path, language=language)
+		data = media_api(self.media, self.item_id).reviews(language=language)
 		if not data.get(td.K_RESULTS) and language != "en":
-			data = api_get(path, language="en")
+			data = media_api(self.media, self.item_id).reviews(language="en")
 		return data
 
 	def got_data(self, data, error):
@@ -1646,8 +1748,7 @@ class TmdbScreenTrailers(TmdbBase):
 
 	def fill(self):
 		self.set_status(f"{self.mname} - {T_TRAILERS} ({len(self.videos)})")
-		youtube = any(v.get("source") != "imdb" for v in self.videos)  # IMDb videos play without yt-dlp
-		self["hint"].setText(_("Trailer: install yt-dlp") if youtube and not TRAILER_SUPPORT else "")
+		self["hint"].setText("")
 		if not self.videos:
 			self["name"].setText(_("No trailer available."))
 			self.show_pic("play", None)
@@ -1716,7 +1817,7 @@ class TmdbScreenGallery(TmdbBase):
 		self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):
-		return api_get(media_path(self.media, self.item_id, "images"), include_image_language=f"{language},en,null")
+		return media_api(self.media, self.item_id).images(include_image_language=f"{language},en,null")
 
 	def got_data(self, data, error):
 		if error or data is None:

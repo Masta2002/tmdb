@@ -7,6 +7,7 @@
 #######################################################################
 
 from re import findall, search, sub, I
+from urllib.parse import urljoin
 
 IMAGE_BASE = "https://image.tmdb.org/t/p/"
 YOUTUBE_WATCH = "https://www.youtube.com/watch?v="
@@ -123,6 +124,44 @@ def image_url(path, size="w500"):
 		return ""
 	path = str(path)
 	return f"{IMAGE_BASE}{size}{path if path.startswith('/') else '/' + path}"
+
+
+# YouTube player API as the Android app (like the YouTube plugin and E2iPlayer): its
+# streams play without the JavaScript challenge that yt-dlp needs for its clients.
+# Not yt-dlp's fingerprint (21.x, SDK 30, Android 11): YouTube answers that one with
+# "sign in to confirm you're not a bot" after a few requests. Same values as E2iPlayer.
+YOUTUBE_PLAYER_API = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+YOUTUBE_ANDROID_VERSION = "20.32.35"
+YOUTUBE_ANDROID_SDK = 35
+YOUTUBE_ANDROID_OS = "15"
+YOUTUBE_ANDROID_AGENT = f"com.google.android.youtube/{YOUTUBE_ANDROID_VERSION}(Linux; U; Android {YOUTUBE_ANDROID_OS}) gzip"
+
+
+def youtube_player_request(key, language="en"):
+	"""-> (json body, headers) of the player API request for one video."""
+	body = {
+		"videoId": key,
+		"params": "2AMB",
+		"context": {"client": {
+			"hl": language or "en", "clientName": "ANDROID", "clientVersion": YOUTUBE_ANDROID_VERSION,
+			"androidSdkVersion": YOUTUBE_ANDROID_SDK, "osName": "Android", "osVersion": YOUTUBE_ANDROID_OS,
+		}},
+	}
+	headers = {
+		"content-type": "application/json", "Origin": "https://www.youtube.com", "User-Agent": YOUTUBE_ANDROID_AGENT,
+		"X-YouTube-Client-Name": "3", "X-YouTube-Client-Version": YOUTUBE_ANDROID_VERSION,
+	}
+	return body, headers
+
+
+def youtube_stream(answer):
+	"""Player API answer -> (url of the best mp4 stream with audio and video, "") or ("", reason)."""
+	formats = [f for f in (answer.get("streamingData") or {}).get("formats", [])
+		if f.get("url") and "video/mp4" in str(f.get("mimeType", ""))]
+	if formats:
+		return max(formats, key=lambda f: f.get("height") or 0)["url"], ""
+	status = answer.get("playabilityStatus") or {}
+	return "", status.get("reason") or status.get("status") or "no playable format"
 
 
 def avatar_url(path, size=185):
@@ -613,6 +652,43 @@ def imdb_video_queries(imdb_id):
 	variants = (("(first: 30)", "\n            thumbnail { url }"), ("", "\n            thumbnail { url }"), ("", ""))
 	return ["query { title(id: %s) { primaryVideos%s { edges { node { %s } } } } }" % (quoted, args, IMDB_VIDEO_NODE % extra)
 		for args, extra in variants]
+
+
+def single_stream(info):
+	"""yt-dlp info (-j) -> {"url", "user_agent"} of a single (audio+video) stream, or None.
+	The stream is signed for the player client that resolved it: the player must send its User-Agent."""
+	if not info:
+		return None
+	for fmt in [info] + list(reversed(info.get("requested_formats") or [])):
+		if fmt.get("url") and fmt.get("acodec") != "none" and fmt.get("vcodec") != "none":
+			headers = fmt.get("http_headers") or info.get("http_headers") or {}
+			return {"url": fmt["url"], "user_agent": headers.get("User-Agent", "")}
+	return None
+
+
+def best_hls_variant(master, master_url, max_height=720):
+	"""HLS master playlist -> url of the variant with the highest bandwidth up to max_height, or None.
+	The player starts a master playlist with its lowest variant (320x180 at IMDb) and switching
+	up later can freeze the picture: a fixed variant plays in full quality from the start.
+	720p: IMDb's 1080p variants are H.264 level 5.2, receivers play only their sound."""
+	best = None
+	lines = [line.strip() for line in master.splitlines()]
+	for index, line in enumerate(lines[:-1]):
+		if not line.startswith("#EXT-X-STREAM-INF:"):
+			continue
+		uri = lines[index + 1]
+		bandwidth = search(r"[:,]BANDWIDTH=(\d+)", line)
+		height = search(r"RESOLUTION=\d+x(\d+)", line)
+		if not uri or uri.startswith("#") or not bandwidth or (height and int(height.group(1)) > max_height):
+			continue
+		if best is None or int(bandwidth.group(1)) > best[0]:
+			best = (int(bandwidth.group(1)), uri)
+	if not best:
+		return None
+	url = urljoin(master_url, best[1])
+	if "?" not in best[1] and "?" in master_url:  # signed master url: keep the signature
+		url = f"{url}?{master_url.split('?', 1)[1]}"
+	return url
 
 
 def stream_rank(url):
