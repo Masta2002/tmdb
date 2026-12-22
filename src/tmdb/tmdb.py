@@ -231,11 +231,9 @@ def tv_credits(item_id, language):
 	return tmdb.TV(item_id).credits(language=language)
 
 
-def english_info(media, item_id, season=None, episode=None):
-	"""English details of a movie, series, season or episode (overview fallback)."""
-	if episode is not None:
-		api = tmdb.TV_Episodes(item_id, season, episode)
-	elif season is not None:
+def english_info(media, item_id, season=None):
+	"""English details of a movie, series or season with its episodes (overview fallback)."""
+	if season is not None:
 		api = tmdb.TV_Seasons(item_id, season)
 	else:
 		api = media_api(media, item_id)
@@ -1038,6 +1036,7 @@ class TmdbScreenMovie(TmdbBase):
 		self.save_filename = save_filename
 		self.text = ""
 		self.videos = []
+		self.videos_complete = False  # the answers of TMDB and IMDb are there
 		self.set_actions({
 			"ok": (self.open_cast, T_CAST),
 			"green": (self.open_cast, T_CAST),
@@ -1092,6 +1091,7 @@ class TmdbScreenMovie(TmdbBase):
 
 	def got_imdb(self, videos, error):
 		"""IMDb trailers come after the details (IMDb can be slow): they play directly, so they go first."""
+		self.videos_complete = error is None
 		if videos:
 			self.videos = videos + [v for v in self.videos if v.get("source") != "imdb"]
 			self.show_trailer_zone()
@@ -1112,6 +1112,8 @@ class TmdbScreenMovie(TmdbBase):
 		self.show_trailer_zone()
 		if self.imdb_id():
 			self.run_bg(imdb_videos, self.got_imdb, self.imdb_id())
+		else:
+			self.videos_complete = True
 
 	def show_rows(self, info):
 		for name in self.ROWS:
@@ -1186,10 +1188,11 @@ class TmdbScreenMovie(TmdbBase):
 			self.open_trailers()
 
 	def open_trailers(self):
-		self.session.open(TmdbScreenTrailers, self.mname, self.item_id, self.media, self.videos or None, self.imdb_id())
+		self.session.open(TmdbScreenTrailers, self.mname, self.item_id, self.media, self.videos if self.videos_complete else self.videos or None, self.imdb_id())
 
 	def open_cast(self):
-		self.session.open(TmdbScreenCast, self.mname, self.item_id, self.media)
+		people = self.details.get("credits" if self.movie else "aggregate_credits")
+		self.session.open(TmdbScreenCast, self.mname, self.item_id, self.media, people=people, seasons=self.details.get("seasons"))
 
 	def open_gallery(self):
 		self.session.open(TmdbScreenGallery, self.mname, self.item_id, self.media)
@@ -1315,30 +1318,39 @@ class TmdbScreenCast(TmdbBase):
 	layout = "TmdbScreenCast"  # built-in skin, see skins.py
 	scroll_widget = "data"
 
-	def __init__(self, session, mname, fid, media, *_old_args):  # tmdbScreenPeople callers pass credits, info
+	def __init__(self, session, mname, fid, media, *_old_args, people=None, seasons=None):  # tmdbScreenPeople callers pass credits, info
 		TmdbBase.__init__(self, session)
+		self.loaded = people  # cast and crew from the details
 		self.mname = mname
 		self.item_id = str(fid)
 		self.media = media
-		self.people = {"cast": [], "crew": []}
+		self.seasons = [self.season_entry(s) for s in seasons or []]
+		self.people = {"cast": [], "crew": [], "seasons": self.seasons}  # seasons: with the cast of the expanded ones
 		self.kind = "cast"
 		self.persons = {}
-		self.set_actions({
+		actions = {
 			"ok": (self.ok, T_DETAILS),
 			"green": (self.ok, T_DETAILS),
 			"yellow": (self.toggle, f"{T_CAST} / {T_CREW}"),
-		})
+		}
+		if self.seasons:
+			actions["blue"] = (self.show_seasons, f"{T_CAST} / {T_SEASONS}")
+		self.set_actions(actions)
 		self["list"] = TmdbList(two_lines=True)
 		for name in ("name", "role", "facts", "data"):
 			self[name] = Label("") if name != "data" else ScrollLabel("")
 		self["key_green"].setText(_("Details"))
 		self["key_yellow"].setText(T_CREW)
+		self["key_blue"].setText(T_SEASONS if self.seasons else "")
 		self.onLayoutFinish.append(self.start)
 
 	def start(self):
 		self["hint"].setText(T_SCROLL)
 		self.show_backdrop()
-		self.run_bg(self.fetch, self.got_data, lang())
+		if self.loaded:
+			self.got_data(self.loaded, None)
+		else:
+			self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):
 		if self.media == MOVIE:
@@ -1354,22 +1366,84 @@ class TmdbScreenCast(TmdbBase):
 		self.people["crew"] = [td.parse_crew(c) for c in crew]
 		self.fill()
 
-	def fill(self):
+	def fill(self, index=0):
 		items = self.people[self.kind]
 		entries = []
 		for i, person in enumerate(items):
+			if "children" in person:
+				entries.append((person["name"], i, "", person["role"] or " "))
+				continue
 			role = person["role"]
 			if person["episodes"]:
 				role = f"{role}  ·  {episodes_text(person['episodes'])}" if role else episodes_text(person["episodes"])
-			entries.append((person["name"], i, "", role or person["dept"] or " "))
-		self["list"].set_entries(entries)
-		title = T_CAST if self.kind == "cast" else T_CREW
-		self.set_status(f"{self.mname} - {title} ({len(items)})")
+			indent, indent_small = ("     ", "      ") if self.kind == "seasons" else ("", "")  # two font sizes
+			entries.append((indent + person["name"], i, "", indent_small + (role or person["dept"] or " ")))
+		self["list"].set_entries(entries, index)
+		self.show_status()
 		self["key_yellow"].setText(T_CREW if self.kind == "cast" else T_CAST)
+		self["key_blue"].setText(T_SEASONS if self.seasons and self.kind != "seasons" else "")
 		if items:
 			self.selection_changed()
 		else:
 			self.show_person(None)
+
+	def show_status(self):
+		if self.kind == "seasons":
+			text = T_LOADING if any(s["loading"] for s in self.seasons) else f"{self.mname} - {T_CAST} / {T_SEASONS}"
+		else:
+			text = f"{self.mname} - {T_CAST if self.kind == 'cast' else T_CREW} ({len(self.people[self.kind])})"
+		self.set_status(text)
+
+	# ---------------------------------------------------------------- cast per season
+	@staticmethod
+	def season_entry(season):
+		aired = season.get(td.K_AIR_DATE)
+		return {"id": str(season.get("id")), "season": season.get(td.K_SEASON_NO), "title": season.get("name", ""), "name": season.get("name", ""),
+			"role": f"{_('Aired')}: {td.format_date(aired)}" if aired else "", "cover": td.image_url(season.get(td.K_POSTER)),
+			"overview": season.get(td.K_OVERVIEW) or "", "expanded": False, "loading": False, "children": None}
+
+	def show_seasons(self):
+		if self.kind != "seasons":
+			self.kind = "seasons"
+			self.fill()
+
+	def refresh_seasons(self):
+		current = self.current() if self.kind == "seasons" else None  # stays selected
+		flat = []
+		for season in self.seasons:
+			flat.append(season)
+			if season["expanded"]:
+				flat += season["children"]
+		self.people["seasons"] = flat
+		if self.kind == "seasons":
+			self.fill(next((n for n, e in enumerate(flat) if e is current), 0))
+
+	def expand(self, season):
+		"""The cast of a season is loaded when it is expanded for the first time."""
+		if season["loading"]:
+			return
+		if season["children"] is not None:
+			season["expanded"] = not season["expanded"]
+			self.refresh_seasons()
+			return
+		season["loading"] = True
+		self.show_status()
+		self.run_bg(self.fetch_season, lambda data, err: self.got_season(season, data, err), season["season"], lang())
+
+	def fetch_season(self, number, language):
+		return tmdb.TV_Seasons(self.item_id, number).credits(language=language)
+
+	def got_season(self, season, data, error):
+		season["loading"] = False
+		self.show_status()
+		if error or data is None:  # stays collapsed, the next OK tries again
+			if self.kind == "seasons":
+				self.fail(error)
+			return
+		season["children"] = [td.parse_cast(c) for c in data.get("cast") or []]
+		season["name"] = f"{season['title']} / {len(season['children'])}"
+		season["expanded"] = True
+		self.refresh_seasons()
 
 	def toggle(self):
 		self.kind = "crew" if self.kind == "cast" else "cast"
@@ -1382,9 +1456,22 @@ class TmdbScreenCast(TmdbBase):
 
 	def selection_changed(self):
 		person = self.current()
+		if person and "children" in person:
+			self.show_season(person)
+			return
+		self["key_green"].setText(_("Details"))
 		self.show_person(person)
 		if person:
 			self.later(lambda: self.load_person(person))
+
+	def show_season(self, season):
+		self["key_green"].setText(T_COLLAPSE if season["expanded"] else T_EXPAND)
+		self["name"].setText(season["name"])
+		self["role"].setText(season["role"])
+		self["facts"].setText("")
+		self["data"].setText(season["overview"])
+		file_name = f"{TEMP_DIR}{self.media}-{self.item_id}-{season['id']}.jpg"  # as in the season screen
+		self.later(lambda: self.fetch_pic("cover", season["cover"], file_name, NO_COVER, lambda: self.current() is season))
 
 	def show_person(self, person):
 		if not person:
@@ -1425,7 +1512,9 @@ class TmdbScreenCast(TmdbBase):
 
 	def ok(self):
 		person = self.current()
-		if person:
+		if person and "children" in person:
+			self.expand(person)
+		elif person:
 			self.session.open(TmdbScreenPerson, f"{TEMP_DIR}person-{person['id']}.jpg", person["id"], self.item_id, self.media)
 
 
@@ -1520,6 +1609,7 @@ class TmdbScreenSeason(TmdbBase):
 		self.info = info or {}
 		self.seasons = []
 		self.flat = []
+		self.english = {}  # season number (None: the seasons themselves) -> {number: overview}
 		self.set_actions({
 			"ok": (self.ok, T_EXPAND_SEASON),
 			"green": (self.ok, T_EXPAND_SEASON),
@@ -1535,65 +1625,82 @@ class TmdbScreenSeason(TmdbBase):
 	def start(self):
 		self["hint"].setText(T_SCROLL)
 		self.show_backdrop(self.info.get(td.K_BACKDROP))
-		self.run_bg(self.fetch, self.got_data, lang())
+		if self.info:
+			self.got_data(self.info, None)
+		else:
+			self.set_status(T_LOADING)
+			self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):
-		info = self.info or tmdb.TV(self.item_id).info(language=language)
-		out = []
-		for season in info.get("seasons", []):
-			number = season[td.K_SEASON_NO]
-			try:
-				data = tmdb.TV_Seasons(self.item_id, number).info(language=language)
-			except Exception as err:  # keep the other seasons
-				print(f"[TMDB] Error load season {number}: {err}")
-				continue
-			data.setdefault(td.K_SEASON_NO, number)
-			out.append(data)
-		return out
+		return tmdb.TV(self.item_id).info(language=language)
+
+	def fetch_episodes(self, number, language):
+		return tmdb.TV_Seasons(self.item_id, number).info(language=language)
 
 	@staticmethod
-	def season_entry(season, index):
-		episodes = season.get(td.K_EPISODES, [])
+	def season_title(season, count):
 		month = str(season.get(td.K_AIR_DATE) or "")[:7]
+		return f"{season.get('name', '')} / {count}{f' ({month})' if month else ''}"
+
+	def season_entry(self, season, index):
+		"""Entry from the series details; the episodes (children) are loaded when the season is expanded."""
 		head = []
 		if season.get(td.K_AIR_DATE):
 			head.append(f"{_('Aired')}: {td.format_date(season[td.K_AIR_DATE])}")
 		if season.get(td.K_AVERAGE):
 			head.append(f"{_('Rating')}: {season[td.K_AVERAGE]:.1f}")
-		return {"title": f"{season.get('name', '')} / {len(episodes)}{f' ({month})' if month else ''}",
+		return {"title": self.season_title(season, season.get("episode_count") or 0),
 			"cover": td.image_url(season.get(td.K_POSTER)), "overview": season.get(td.K_OVERVIEW) or "",
 			"id": str(season.get("id")), "index": index, "season": season.get(td.K_SEASON_NO), "episode": None,
-			"head": "  |  ".join(head), "details": "", "expanded": False, "children": []}
+			"head": "  |  ".join(head), "details": "", "expanded": False, "loading": False, "children": None}
 
 	@staticmethod
-	def episode_entry(season, episode):
-		number = season.get(td.K_SEASON_NO, 0)
+	def episode_entry(number, episode):
 		return {"title": f"{episode.get(td.K_EPISODE_NO, 0):>4}  {episode.get('name', '')}",
 			"cover": td.image_url(episode.get("still_path"), "w780"), "overview": episode.get(td.K_OVERVIEW) or "",
 			"id": str(episode.get("id")), "index": None, "season": number, "episode": episode.get(td.K_EPISODE_NO),
 			"head": f"S{number:02d}E{episode.get(td.K_EPISODE_NO, 0):02d}  {episode.get('name', '')}",
 			"details": td.episode_info(episode, labels())}
 
-	def got_data(self, seasons, error):
-		if error or seasons is None:
+	def got_data(self, info, error):
+		if error or info is None:
 			self.fail(error)
 			return
-		self.seasons = []
-		for index, season in enumerate(seasons):
-			entry = self.season_entry(season, index)
-			entry["children"] = [self.episode_entry(season, e) for e in season.get(td.K_EPISODES, [])]
-			self.seasons.append(entry)
+		self.seasons = [self.season_entry(season, index) for index, season in enumerate(info.get("seasons") or [])]
 		self.refresh()
-		self.set_status(f"{self.mname} - {T_SEASONS}")
+		self.show_status()
+
+	def show_status(self):
+		self.set_status(T_LOADING if any(s["loading"] for s in self.seasons) else f"{self.mname} - {T_SEASONS}")
+
+	def load_episodes(self, entry):
+		if entry["loading"]:
+			return
+		entry["loading"] = True
+		self.show_status()
+		self.run_bg(self.fetch_episodes, lambda data, err: self.got_episodes(entry, data, err), entry["season"], lang())
+
+	def got_episodes(self, entry, data, error):
+		entry["loading"] = False
+		self.show_status()
+		if error or data is None:  # the season stays collapsed, the next OK tries again
+			self.fail(error)
+			return
+		episodes = data.get(td.K_EPISODES) or []
+		entry["title"] = self.season_title(data, len(episodes))
+		entry["children"] = [self.episode_entry(entry["season"], e) for e in episodes]
+		entry["expanded"] = True
+		self.refresh()
 
 	def refresh(self):
-		index = self["list"].getSelectedIndex() if self["list"].list else 0
+		current = self.current()  # stays selected: a season above it can have been expanded meanwhile
 		self.flat = []
 		for season in self.seasons:
 			self.flat.append(season)
 			if season["expanded"]:
 				self.flat += season["children"]
-		self["list"].set_entries([(e["title"], n) for n, e in enumerate(self.flat)], index or 0)
+		index = next((n for n, e in enumerate(self.flat) if e is current), 0)
+		self["list"].set_entries([(e["title"], n) for n, e in enumerate(self.flat)], index)
 		self.selection_changed()
 
 	def current(self):
@@ -1605,6 +1712,7 @@ class TmdbScreenSeason(TmdbBase):
 		if not entry:
 			return
 		self["info"].setText(entry["head"])
+		self.add_english(entry)
 		self.show_entry_text(entry)
 		if entry["index"] is None:
 			self["key_green"].setText("")
@@ -1612,13 +1720,28 @@ class TmdbScreenSeason(TmdbBase):
 			self["key_green"].setText(T_COLLAPSE if entry["expanded"] else T_EXPAND)
 		file_name = f"{TEMP_DIR}{self.media}-{self.item_id}-{entry['id']}.jpg"
 		self.later(lambda: self.fetch_pic("cover", entry["cover"], file_name, NO_COVER, lambda: self.current() is entry))
-		if not entry["overview"] and lang() != "en" and not entry.get("english"):
-			entry["english"] = True
-			self.run_bg(english_info, lambda data, err: self.got_english(entry, data), TV, self.item_id, entry["season"], entry["episode"])
 
-	def got_english(self, entry, data):
-		entry["overview"] = ((data or {}).get(td.K_OVERVIEW) or "").strip()
-		if self.current() is entry:
+	def add_english(self, entry):
+		"""English text for a missing one: one request for all seasons, one per season for its episodes."""
+		if entry["overview"] or lang() == "en":
+			return
+		is_season = entry["index"] is not None
+		season = None if is_season else entry["season"]
+		if season in self.english:
+			entry["overview"] = self.english[season].get(entry["season"] if is_season else entry["episode"], "")
+			return
+		self.english[season] = {}
+		self.run_bg(english_info, lambda data, err: self.got_english(season, data), TV, self.item_id, season)
+
+	def got_english(self, season, data):
+		if not data:
+			self.english.pop(season, None)  # failed: the next selection tries again
+			return
+		items, number = ("seasons", td.K_SEASON_NO) if season is None else (td.K_EPISODES, td.K_EPISODE_NO)
+		self.english[season] = {item.get(number): (item.get(td.K_OVERVIEW) or "").strip() for item in data.get(items) or []}
+		entry = self.current()
+		if entry and not entry["overview"]:
+			self.add_english(entry)
 			self.show_entry_text(entry)
 
 	def show_entry_text(self, entry):
@@ -1627,7 +1750,11 @@ class TmdbScreenSeason(TmdbBase):
 
 	def ok(self):
 		entry = self.current()
-		if entry and entry["index"] is not None:
+		if not entry or entry["index"] is None:
+			return
+		if entry["children"] is None:
+			self.load_episodes(entry)
+		else:
 			entry["expanded"] = not entry["expanded"]
 			self.refresh()
 
@@ -1716,7 +1843,7 @@ class TmdbScreenTrailers(TmdbBase):
 		self.mname = mname
 		self.item_id = str(fid)
 		self.media = media
-		self.videos = videos or []
+		self.videos = videos
 		self.set_actions({
 			"ok": (self.play, T_PLAY),
 			"green": (self.play, T_PLAY),
@@ -1731,9 +1858,10 @@ class TmdbScreenTrailers(TmdbBase):
 	def start(self):
 		self.show_backdrop()
 		self.set_status(f"{self.mname} - {T_TRAILERS}")
-		if self.videos:
+		if self.videos is not None:
 			self.fill()
 		else:
+			self.videos = []
 			self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):

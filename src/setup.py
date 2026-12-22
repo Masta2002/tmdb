@@ -1,9 +1,13 @@
+from re import search
 from setuptools import setup
 import setup_translate
 
 pkg = 'Extensions.tmdb'
+with open('tmdb/__init__.py', encoding='utf-8') as f:
+    version = search(r'__version__ = "([^"]+)"', f.read()).group(1)  # The version is only kept there.
+
 setup(name='enigma2-plugin-extensions-tmdb',
-       version='3.0',
+       version=version,
        description='Show TMDb information',
        package_dir={pkg: 'tmdb'},
        packages=[pkg],
