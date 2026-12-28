@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:09+0100\n"
+"POT-Creation-Date: 2026-12-28 19:24+0100\n"
 "PO-Revision-Date: 2026-05-19 16:22+0100\n"
 "Last-Translator: endriu4321 <www.sat-4-all.com>\n"
 "Language-Team: endriu\n"
@@ -129,9 +129,6 @@ msgid "By streaming provider"
 msgstr ""
 
 msgid "By title"
-msgstr ""
-
-msgid "CH+/-  < >: page   MENU: setup"
 msgstr ""
 
 msgid "CH+/-: scroll text"
@@ -357,6 +354,9 @@ msgid "Larger"
 msgstr ""
 
 msgid "Last episode"
+msgstr ""
+
+msgid "List end, FF/REW: page   MENU: setup"
 msgstr ""
 
 msgid "List shows as search results"

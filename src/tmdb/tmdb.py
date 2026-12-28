@@ -80,6 +80,7 @@ JS_RUNTIMES = (("deno", "deno"), ("node", "node"), ("bun", "bun"), ("quickjs", "
 MOVIE = "movie"
 TV = "tv"
 PERSON = "person"
+PIC_BATCH_MS = 60  # decoded pictures are shown together after this time (one redraw)
 CAST_SLOTS = 6  # the skin shows fewer with a larger font
 THUMB_SLOTS = 9
 
@@ -764,6 +765,10 @@ class TmdbBase(Screen, HelpableScreen):
 		self.delay_timer = eTimer()
 		self.delay_timer.callback.append(self.run_delayed)
 		self.delayed = None
+		# decoded pictures are put on the screen together: one redraw instead of one per picture
+		self.pic_queue = {}
+		self.pic_timer = eTimer()
+		self.pic_timer.callback.append(self.flush_pics)
 		self.resolving = False
 		self.onClose.append(self.mark_closed)
 		if not isdir(TEMP_DIR):
@@ -837,6 +842,8 @@ class TmdbBase(Screen, HelpableScreen):
 	def mark_closed(self):
 		self.alive = False
 		self.delay_timer.stop()
+		self.pic_timer.stop()
+		self.pic_queue = {}
 		self.picloads = {}
 
 	# ---------------------------------------------------------------- async
@@ -875,7 +882,7 @@ class TmdbBase(Screen, HelpableScreen):
 		if not path or not exists(path):
 			path = fallback
 		if not path or not exists(path):
-			self[widget].hide()
+			self.queue_pic(widget, None)
 			return
 		loader = self.picloads.get(widget)
 		if loader is None:
@@ -892,6 +899,26 @@ class TmdbBase(Screen, HelpableScreen):
 			return
 		ptr = loader.getData()
 		if ptr is not None:
+			self.queue_pic(widget, ptr)
+
+	def queue_pic(self, widget, ptr):
+		"""Collect the decoded pictures (None: hide the widget) for PIC_BATCH_MS and show them
+		in one go: every single change of a picture is a redraw of the screen, and with large
+		transparent layers several redraws per key look like a shutter."""
+		self.pic_queue[widget] = ptr
+		if not self.pic_timer.isActive():
+			self.pic_timer.start(PIC_BATCH_MS, True)
+
+	def flush_pics(self):
+		queue, self.pic_queue = self.pic_queue, {}
+		if not getattr(self, "alive", False):
+			return
+		for widget, ptr in queue.items():
+			if not self.has_widget(widget):
+				continue
+			if ptr is None:
+				self[widget].hide()
+				continue
 			try:
 				self[widget].instance.setPixmap(ptr.__deref__())
 			except AttributeError:
@@ -1019,7 +1046,9 @@ class TmdbScreen(TmdbBase):
 		self.mode = TRENDING if (browse and not self.text) else DEFAULT
 		self.list_title = _("Trending today")
 		self.page = 1
+		self.shown_page = 1  # page of the list on the screen: back to it when another one cannot be loaded
 		self.total_pages = 1
+		self.loading = False
 		self.rows = []
 		self.request = 0
 		self.discover = {}  # {"media", "params"} of the list DISCOVER
@@ -1058,11 +1087,13 @@ class TmdbScreen(TmdbBase):
 		self.onClose.append(self.auto_timer.stop)
 
 	def start(self):
-		self["hint"].setText(_("CH+/-  < >: page   MENU: setup"))
+		self["hint"].setText(_("List end, FF/REW: page   MENU: setup"))
 		if self.text or self.results or self.mode != DEFAULT:
 			self.search()
 		else:
-			self.search_string()
+			# no title (e.g. a channel without EPG event): the keyboard opens once this screen
+			# is shown; opening it from here, while the screen is created, is not allowed
+			self.later(self.search_string, 50)
 
 	# ---------------------------------------------------------------- data
 	def menu(self):
@@ -1107,7 +1138,7 @@ class TmdbScreen(TmdbBase):
 		self.fixed_title = title if results else ""
 		self.list_title = title
 		self.mode = mode
-		self.page = 1
+		self.page = self.shown_page = self.total_pages = 1
 		self.order = self.kind_filter = ""
 		self.search()
 
@@ -1208,9 +1239,9 @@ class TmdbScreen(TmdbBase):
 		else:
 			self.fill_rows()
 
-	def fill_rows(self):
+	def fill_rows(self, select_last=False):
 		self.rows = td.filter_rows(td.sort_rows(self.all_rows, self.order), self.kind_filter, strftime("%Y-%m-%d"))
-		self.fill_list()
+		self.fill_list(len(self.rows) - 1 if self.rows and select_last else 0)
 		if self.rows:
 			self.set_status(self.list_header())
 			self.selection_changed()
@@ -1244,14 +1275,16 @@ class TmdbScreen(TmdbBase):
 		else:
 			self.run_bg(RECORDINGS.update, ready)
 
-	def search(self):
+	def search(self, select_last=False):
+		"""select_last: start at the last result (previous page loaded with UP / LEFT)"""
+		self.loading = True
 		self.set_status(_("Search for %s ...") % self.text if self.mode == DEFAULT else T_LOADING)
 		self.request += 1
 		request = self.request
 
 		def got_current(data, error):  # FF pressed twice, other list or new search: drop the older answer
 			if request == self.request:
-				self.got_results(data, error)
+				self.got_results(data, error, select_last)
 		self.run_bg(self.fetch, got_current, self.mode, self.page, lang())
 
 	def fetch(self, mode, page, language):
@@ -1328,10 +1361,13 @@ class TmdbScreen(TmdbBase):
 			return self.discover["media"]
 		return self.ref["media"] if self.mode in RELATED_LISTS else self.default_media
 
-	def got_results(self, data, error):
+	def got_results(self, data, error, select_last=False):
+		self.loading = False
 		if error is not None:
+			self.page = self.shown_page
 			self.fail(error)
 			return
+		self.shown_page = self.page
 		data = data or {}
 		results = data.get(td.K_RESULTS) or []
 		self.total_pages = max(1, data.get("total_pages") or 1)
@@ -1341,7 +1377,7 @@ class TmdbScreen(TmdbBase):
 		self.all_rows = [td.parse_search_result(r, media) for r in results if r.get("id")]
 		if self.order == td.SORT_EVENT:  # would search the EPG again for every page
 			self.order = ""
-		self.fill_rows()
+		self.fill_rows(select_last)
 		if not self.all_rows:
 			self.set_status(_("No results for %s") % (self.text if self.mode == DEFAULT and not self.fixed_title else self.list_title))
 			return
@@ -1357,7 +1393,7 @@ class TmdbScreen(TmdbBase):
 	def maybe_auto_open(self):
 		real = [r for r in self.rows if r["media"] != PERSON]
 		if (config.plugins.tmdb.firsthit.value and self.mode == DEFAULT and not self.results
-				and not self.auto_opened and len(self.rows) == 1 and real):
+				and not self.auto_opened and self.total_pages == 1 and len(self.rows) == 1 and real):
 			self.auto_opened = True
 			self.auto_timer.start(200, True)
 
@@ -1418,6 +1454,45 @@ class TmdbScreen(TmdbBase):
 		else:
 			self.session.open(TmdbScreenMovie, row["title"], row["media"], cover, row["id"], self.save_filename, row["backdrop"])
 
+	# the list shows one TMDB page (20 results): at its end UP / DOWN / LEFT / RIGHT
+	# load the previous / next page, so all pages can be reached with the arrow keys
+	def can_page(self, delta):
+		target = self.page + delta
+		return self.total_pages > 1 and not self.results and 1 <= target <= self.total_pages
+
+	def at_end(self, last):
+		if not self.rows:
+			return True
+		index = self["list"].getSelectionIndex()
+		return index >= len(self.rows) - 1 if last else index <= 0
+
+	def page_at_end(self, delta):
+		"""Load the next / previous TMDB page when the selection is at the end of the list. True: the key is used up."""
+		if not self.at_end(delta > 0):
+			return False
+		if not self.loading:  # a page is still loading: no second request
+			if not self.can_page(delta):
+				return False
+			self.page += delta
+			self.search(select_last=delta < 0)
+		return True
+
+	def key_down(self):
+		if not self.page_at_end(1):
+			TmdbBase.key_down(self)
+
+	def key_up(self):
+		if not self.page_at_end(-1):
+			TmdbBase.key_up(self)
+
+	def key_right(self):
+		if not self.page_at_end(1):
+			TmdbBase.key_right(self)
+
+	def key_left(self):
+		if not self.page_at_end(-1):
+			TmdbBase.key_left(self)
+
 	def next_page(self):
 		if self.total_pages > 1 and not self.results:
 			self.page = self.page + 1 if self.page < self.total_pages else 1
@@ -1452,7 +1527,7 @@ class TmdbScreen(TmdbBase):
 			self.results = None
 			self.fixed_title = ""
 			self.order = self.kind_filter = ""
-			self.page = 1
+			self.page = self.shown_page = self.total_pages = 1
 			self.auto_opened = True  # no auto-open after a manual search
 			self.search()
 		elif not self.rows:
