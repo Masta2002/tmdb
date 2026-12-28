@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 09:24+0100\n"
+"POT-Creation-Date: 2026-12-28 10:09+0100\n"
 "PO-Revision-Date: 2026-05-19 16:22+0100\n"
 "Last-Translator: endriu4321 <www.sat-4-all.com>\n"
 "Language-Team: endriu\n"
@@ -32,10 +32,37 @@ msgstr ""
 msgid "< >: image   CH+/-: 9 images"
 msgstr ""
 
+msgid "A cover saved for a folder is also saved as folder.jpg. enigma2 shows it for all files of the folder without an own cover"
+msgstr ""
+
 msgid "Above 360p the trailer is downloaded before it starts. This needs yt-dlp, ffmpeg and free space; without them the 360p stream is played"
 msgstr ""
 
+msgid "Add or change timer"
+msgstr ""
+
+msgid "Add timer"
+msgstr ""
+
+msgid "Add to / remove from favourites"
+msgstr ""
+
+msgid "Add to favourites"
+msgstr ""
+
+msgid "Added to the favourites."
+msgstr ""
+
 msgid "Aired"
+msgstr ""
+
+msgid "All channels"
+msgstr ""
+
+msgid "All pictures and the TXT file"
+msgstr ""
+
+msgid "Already recorded:"
 msgstr ""
 
 msgid "Author"
@@ -45,6 +72,9 @@ msgid "Author:"
 msgstr "Autor:"
 
 msgid "Back 9 images"
+msgstr ""
+
+msgid "Backdrop"
 msgstr ""
 
 msgid "Backdrop Resolution:"
@@ -68,6 +98,9 @@ msgstr "Najlepiej oceniane filmy"
 msgid "Best rated series"
 msgstr ""
 
+msgid "Best rating first"
+msgstr ""
+
 msgid "Birthplace"
 msgstr ""
 
@@ -77,7 +110,25 @@ msgstr ""
 msgid "Born"
 msgstr ""
 
+msgid "Bouquet"
+msgstr ""
+
+msgid "Bright"
+msgstr ""
+
+msgid "Broadcast dates"
+msgstr ""
+
 msgid "Budget"
+msgstr ""
+
+msgid "By genre"
+msgstr ""
+
+msgid "By streaming provider"
+msgstr ""
+
+msgid "By title"
 msgstr ""
 
 msgid "CH+/-  < >: page   MENU: setup"
@@ -89,8 +140,14 @@ msgstr ""
 msgid "Canceled"
 msgstr ""
 
+msgid "Career"
+msgstr ""
+
 msgid "Cast"
 msgstr "Obsada"
+
+msgid "Change timer"
+msgstr ""
 
 msgid "Check SSL certificate"
 msgstr "Sprawdź certyfikat SSL"
@@ -98,8 +155,17 @@ msgstr "Sprawdź certyfikat SSL"
 msgid "Check SSL certificate:"
 msgstr "Sprawdź certyfikat SSL:"
 
+msgid "Choose a bouquet"
+msgstr ""
+
 msgid "Choose a movie list"
 msgstr "Wybierz listę filmów"
+
+msgid "Choose another bouquet"
+msgstr ""
+
+msgid "Choose the picture to save"
+msgstr ""
 
 msgid "Clip"
 msgstr ""
@@ -110,6 +176,9 @@ msgstr "Rozwiń"
 msgid "Collection"
 msgstr ""
 
+msgid "Could not be deleted:"
+msgstr ""
+
 msgid "Countries:"
 msgstr "Kraj:"
 
@@ -117,6 +186,9 @@ msgid "Country (age rating / streaming):"
 msgstr ""
 
 msgid "Country used for the age rating, the local release date and the streaming providers"
+msgstr ""
+
+msgid "Cover"
 msgstr ""
 
 msgid "Cover Resolution:"
@@ -140,8 +212,26 @@ msgstr ""
 msgid "Current movies in cinemas"
 msgstr "Aktualne filmy w kinach"
 
-msgid "Delete movie EIT file"
-msgstr "Usuń plik EIT filmu"
+msgid "Dark"
+msgstr ""
+
+msgid "Darkness of the backdrop"
+msgstr ""
+
+msgid "Default order"
+msgstr ""
+
+msgid "Delete saved files"
+msgstr ""
+
+msgid "Deleted!"
+msgstr ""
+
+msgid "Description (EIT file)"
+msgstr ""
+
+msgid "Description (TXT file)"
+msgstr ""
 
 msgid "Details"
 msgstr "Szczegóły"
@@ -155,14 +245,17 @@ msgstr ""
 msgid "Director:"
 msgstr "Reżyser:"
 
+msgid "Discover movies"
+msgstr ""
+
+msgid "Discover series"
+msgstr ""
+
 msgid "Download and show the background image (disable on slow boxes)"
 msgstr ""
 
 msgid "Downloading trailer, please wait..."
 msgstr ""
-
-msgid "EIT file deleted!"
-msgstr "Plik EIT został usunięty!"
 
 msgid "EIT file saved!"
 msgstr ""
@@ -185,6 +278,9 @@ msgstr "Rozwiń"
 msgid "Expand/collapse season"
 msgstr "Rozwiń/zwiń sezon"
 
+msgid "Favourites"
+msgstr ""
+
 msgid "Featurette"
 msgstr ""
 
@@ -200,6 +296,9 @@ msgstr ""
 msgid "Forward 9 images"
 msgstr ""
 
+msgid "Free of charge"
+msgstr ""
+
 msgid "Gender"
 msgstr ""
 
@@ -207,6 +306,9 @@ msgid "Genre:"
 msgstr "Gatunek:"
 
 msgid "Guest stars"
+msgstr ""
+
+msgid "How dark the background image is behind the texts"
 msgstr ""
 
 msgid "INFO: reviews   3: images   5: more"
@@ -278,8 +380,17 @@ msgstr "Menu"
 msgid "Male"
 msgstr "Mężczyzna"
 
+msgid "Mark recorded titles"
+msgstr ""
+
+msgid "Medium"
+msgstr ""
+
 msgid "More"
 msgstr "Więcej"
+
+msgid "More lists"
+msgstr ""
 
 msgid "Movie"
 msgstr "Film"
@@ -287,7 +398,22 @@ msgstr "Film"
 msgid "Movie description saved!"
 msgstr "Opis filmu został zapisany!"
 
+msgid "Movies only"
+msgstr ""
+
 msgid "Network:"
+msgstr ""
+
+msgid "New at a streaming provider"
+msgstr ""
+
+msgid "Newest first"
+msgstr ""
+
+msgid "Next 7 days"
+msgstr ""
+
+msgid "Next broadcast first"
 msgstr ""
 
 msgid "Next episode"
@@ -306,9 +432,15 @@ msgstr ""
 msgid "No acting credits found"
 msgstr "Znane role aktorskie"
 
+msgid "No coming broadcast in the EPG of the receiver."
+msgstr ""
+
 #, fuzzy
 msgid "No description available."
 msgstr "Opis filmu został zapisany!"
+
+msgid "No events in the EPG."
+msgstr ""
 
 msgid "No images."
 msgstr ""
@@ -342,7 +474,13 @@ msgstr "Niebinarny"
 msgid "Normal"
 msgstr ""
 
+msgid "Not released yet"
+msgstr ""
+
 msgid "Official"
+msgstr ""
+
+msgid "Oldest first"
 msgstr ""
 
 msgid "Open the details directly when the search finds only one result"
@@ -375,6 +513,9 @@ msgstr ""
 msgid "Popular movies"
 msgstr "Popularne Filmy"
 
+msgid "Popular people"
+msgstr ""
+
 msgid "Popular series"
 msgstr ""
 
@@ -393,6 +534,9 @@ msgstr ""
 msgid "Previous result page"
 msgstr ""
 
+msgid "Produced in the language of the plugin"
+msgstr ""
+
 msgid "Promo"
 msgstr ""
 
@@ -405,10 +549,19 @@ msgstr ""
 msgid "Rating:"
 msgstr "Ocena:"
 
+msgid "Really delete these files?"
+msgstr ""
+
 msgid "Recommendations"
 msgstr "Zalecenia"
 
 msgid "Release:"
+msgstr ""
+
+msgid "Remove from favourites"
+msgstr ""
+
+msgid "Removed from the favourites."
 msgstr ""
 
 msgid "Rent/Buy"
@@ -454,6 +607,9 @@ msgstr ""
 msgid "Save description as EIT file"
 msgstr ""
 
+msgid "Save folder.jpg too"
+msgstr ""
+
 msgid "Save movie backdrop"
 msgstr "Zapisz tło filmu"
 
@@ -466,7 +622,16 @@ msgstr "Zapisz opis filmu"
 msgid "Save movie description as EIT file"
 msgstr ""
 
+msgid "Save or delete files"
+msgstr ""
+
+msgid "Save picture as backdrop"
+msgstr ""
+
 msgid "Save picture as cover"
+msgstr ""
+
+msgid "Save title logo"
 msgstr ""
 
 #, python-format
@@ -477,6 +642,9 @@ msgid "Search for Movie:"
 msgstr "Szukaj Filmu:"
 
 msgid "Search subtitles"
+msgstr ""
+
+msgid "Searching the EPG..."
 msgstr ""
 
 msgid "Season"
@@ -491,6 +659,9 @@ msgstr ""
 msgid "Select a movie or series first"
 msgstr ""
 
+msgid "Selected title and order"
+msgstr ""
+
 msgid "Selection down"
 msgstr "Wybór w dół"
 
@@ -503,7 +674,13 @@ msgstr "Seria"
 msgid "Series airing today"
 msgstr ""
 
+msgid "Series from my bouquet"
+msgstr ""
+
 msgid "Series on the air"
+msgstr ""
+
+msgid "Series only"
 msgstr ""
 
 msgid "Settings for The Movie Database."
@@ -514,6 +691,9 @@ msgstr "Ustawienia"
 
 msgid "Show Trailer"
 msgstr "Pokaż trailer"
+
+msgid "Show all"
+msgstr ""
 
 msgid "Show backdrop images"
 msgstr ""
@@ -536,6 +716,9 @@ msgstr ""
 msgid "Show title logo"
 msgstr ""
 
+msgid "Shows only (news, reality, talk)"
+msgstr ""
+
 msgid "Similar"
 msgstr ""
 
@@ -543,6 +726,9 @@ msgid "Similar movies"
 msgstr "Podobne filmy"
 
 msgid "Size of the texts and lists in the screens of the plugin"
+msgstr ""
+
+msgid "Sort and filter"
 msgstr ""
 
 msgid "Spoken languages"
@@ -576,7 +762,7 @@ msgstr "TMDB ustawienia"
 msgid ""
 "TMDB: missing dependency (%s).\n"
 "Install it with:\n"
-"opkg update && opkg install python3-requests python3-pillow"
+"opkg update && opkg install python3-requests python3-pillow python3-tmdbsimple"
 msgstr ""
 
 msgid "Teaser"
@@ -594,6 +780,36 @@ msgstr "Baza danych filmów zawiera szczegółowe informacje o wybranym programi
 msgid "The Movie Database: search, trending, cinema, series"
 msgstr ""
 
+msgid "The favourites could not be saved."
+msgstr ""
+
+msgid "The picture could not be loaded."
+msgstr ""
+
+msgid "The picture could not be saved."
+msgstr ""
+
+msgid "There are no saved files."
+msgstr ""
+
+msgid "Timer"
+msgstr ""
+
+msgid "Title logo"
+msgstr ""
+
+msgid "Title logo saved!"
+msgstr ""
+
+msgid "Titles that are already there as a recording or movie file are green in the lists. The folders of the movie list are read for it, this can wake up a hard disk"
+msgstr ""
+
+msgid "Today"
+msgstr ""
+
+msgid "Tomorrow"
+msgstr ""
+
 msgid "Trailer"
 msgstr ""
 
@@ -609,10 +825,16 @@ msgstr ""
 msgid "Upcoming movies"
 msgstr "Nadchodzące filmy"
 
+msgid "Very dark"
+msgstr ""
+
 msgid "Very large"
 msgstr ""
 
 msgid "Vignette"
+msgstr ""
+
+msgid "Works"
 msgstr ""
 
 msgid "YouTube refused the stream."
@@ -625,8 +847,36 @@ msgid "page "
 msgstr ""
 
 #, python-brace-format
+msgid "{n} broadcast"
+msgid_plural "{n} broadcasts"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#, python-brace-format
 msgid "{n} episode"
 msgid_plural "{n} episodes"
 msgstr[0] "{n} odcinek"
 msgstr[1] "{n} odcinki"
 msgstr[2] "{n} odcinków"
+
+#, python-brace-format
+msgid "{n} movie"
+msgid_plural "{n} movies"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#, python-brace-format
+msgid "{n} series"
+msgid_plural "{n} series"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#, python-brace-format
+msgid "{n} year"
+msgid_plural "{n} years"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""

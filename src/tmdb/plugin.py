@@ -58,12 +58,17 @@ config.plugins.tmdb.region = ConfigSelection(default=DEFAULT_REGION, choices=REG
 config.plugins.tmdb.fontsize = ConfigSelection(default="100", choices=[("100", _("Normal")), ("115", _("Larger")), ("130", _("Very large"))])
 config.plugins.tmdb.firsthit = ConfigYesNo(default=True)
 config.plugins.tmdb.backdrop = ConfigYesNo(default=True)
+config.plugins.tmdb.backdropdim = ConfigSelection(default="100", choices=[("70", _("Bright")), ("85", _("Medium")), ("100", _("Dark")), ("115", _("Very dark"))])
 config.plugins.tmdb.castpics = ConfigYesNo(default=True)
 config.plugins.tmdb.titlelogo = ConfigYesNo(default=True)
 config.plugins.tmdb.trailerquality = ConfigSelection(default="360", choices=[("360", _("360p (starts at once)")), ("720", _("720p (is downloaded first)")), ("1080", _("1080p (is downloaded first)"))])
 config.plugins.tmdb.adult = ConfigYesNo(default=False)
 config.plugins.tmdb.backdropQuality = ConfigSelection(default="1280x720", choices=["300x169", "780x439", "1280x720", "1920x1080", "original"])
 config.plugins.tmdb.coverQuality = ConfigSelection(default="500x750", choices=["185x280", "342x513", "500x750", "780x1170", "original"])
+config.plugins.tmdb.folderimage = ConfigYesNo(default=True)
+config.plugins.tmdb.recorded = ConfigYesNo(default=True)
+config.plugins.tmdb.epgbouquet = ConfigText(default="", fixed_size=False)  # "" = all channels
+config.plugins.tmdb.seriesbouquet = ConfigText(default="", fixed_size=False)
 config.plugins.tmdb.cert = ConfigYesNo(default=True)
 config.plugins.tmdb.apiKey = ConfigText(default="intern", fixed_size=False)
 
@@ -75,7 +80,7 @@ def load_module(session):
 	except (ImportError, OSError) as err:  # OSError: the skin panels could not be written to /tmp
 		print(f"{LOG} import error: {err}")
 		from Screens.MessageBox import MessageBox
-		session.open(MessageBox, _("TMDB: missing dependency (%s).\nInstall it with:\nopkg update && opkg install python3-requests python3-pillow") % err, MessageBox.TYPE_ERROR)
+		session.open(MessageBox, _("TMDB: missing dependency (%s).\nInstall it with:\nopkg update && opkg install python3-requests python3-pillow python3-tmdbsimple") % err, MessageBox.TYPE_ERROR)
 		return None
 
 
@@ -95,7 +100,6 @@ def movielist(session, service, **kwargs):
 	path = service.getPath()
 	if path.endswith("/"):
 		name = path[:-1].split('/')[-1]
-		path = ""
 	else:
 		name = info and info.getName(service) or path.split("/")[-1]
 	print(f"{LOG} movielist '{name}' path {path}")

@@ -16,11 +16,13 @@ Shows information about movies and series from The Movie Database (TMDB).
 
 **Key features**
 - **Search:** movies and series by title, from the EPG, the movie list or by hand
-- **Lists:** trending, current and upcoming movies, popular and best rated movies and series
+- **Lists:** trending, current and upcoming movies, popular and best rated movies and series, popular people, own favourites; can be sorted and filtered; titles that are already recorded are marked
+- **Discover:** movies and series by genre, streaming provider or free of charge, and the series that run on the channels of a bouquet
+- **Broadcast dates:** when the title runs, from the EPG of the receiver, with picons and timers
 - **Details:** cast and crew, age rating, streaming providers, reviews, collections, recommendations
 - **Series:** seasons and episodes
 - **Pictures and trailers:** gallery with posters and backdrops, trailers from YouTube and IMDb, YouTube optionally in 720p or 1080p
-- **Recordings:** saves the cover, backdrop and description next to the recording, also as EIT file and for single episodes
+- **Recordings:** saves the cover, backdrop and description next to the recording, also as EIT file and for single episodes; any picture of the gallery and the logo can be saved, saved files can be deleted again
 - **Subtitles:** opens the search of SubsSupport with title and year, if it is installed
 - **Font size:** three sizes for the texts
 
