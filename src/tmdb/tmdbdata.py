@@ -7,6 +7,7 @@
 #######################################################################
 
 from re import findall, search, sub, I
+from unicodedata import combining, normalize
 from urllib.parse import urljoin
 
 IMAGE_BASE = "https://image.tmdb.org/t/p/"
@@ -148,6 +149,139 @@ def epg_year(text):
 		if match:
 			return int(match.group(1))
 	return None
+
+
+# --------------------------------------------------------------------------
+# comparing titles
+# --------------------------------------------------------------------------
+
+def _fold(text):
+	"""Lower case without accents: "Straße" -> "strasse", "Köln" -> "koln"."""
+	return "".join(c for c in normalize("NFKD", str(text or "")) if not combining(c)).lower().replace("ß", "ss")
+
+
+def title_keys(text):
+	"""Forms of a title to compare: without accents, signs and spaces, and with "ae" for "ä" read as such."""
+	key = "".join(c for c in _fold(text) if c.isalnum())
+	return {key, sub(r"([aou])e", r"\1", key)} - {""}
+
+
+def same_title(first, second):
+	return bool(title_keys(first) & title_keys(second))
+
+
+def search_variants(text):
+	"""Other spellings for a search without results. TMDB ignores accents ("Lowenzahn" finds "Löwenzahn"),
+	but it does not know "Loewenzahn", and "Berg-Doktor" does not find "Bergdoktor"."""
+	joined = sub(r"(?<=\w)[-\u2010-\u2015](?=\w)", "", text)
+	spaced = " ".join(sub(r"[^\w\s]", " ", text).split())
+	variants = [joined, spaced]
+	variants += [sub(r"([aouAOU])e", r"\1", x) for x in (text, joined)]
+	return [x for x in unique(variants) if x != text]
+
+
+def item_titles(item):
+	return [item[k] for k in (K_TITLE, "name", K_ORIGINAL_TITLE, K_ORIGINAL_NAME) if item.get(k)]
+
+
+def exact_matches(results, query, year=None, media=None):
+	"""Movies and series with exactly this title; year: +-1, the channels and TMDB can differ."""
+	found = []
+	for item in results or []:
+		if item.get(K_MEDIA) not in (K_MOVIE, "tv") or (media and item[K_MEDIA] != media):
+			continue
+		if not any(same_title(title, query) for title in item_titles(item)):
+			continue
+		date = item_date(item)[:4]
+		# a series runs for years: the year of an event is the one of the episode
+		if year and item[K_MEDIA] == K_MOVIE and not (date.isdigit() and abs(int(date) - year) <= 1):
+			continue
+		found.append(item)
+	return found
+
+
+# --------------------------------------------------------------------------
+# events of the EPG
+# --------------------------------------------------------------------------
+
+FILM_WORDS = r"^\W*(?:spielfilm|fernsehfilm|kinofilm|tv-film|feature film|movie|film)\b"
+SERIES_WORDS = r"^\W*(?:fernsehserie|tv-serie|krimiserie|comedyserie|serie|series|sitcom|telenovela)\b"
+
+
+def event_is(names, movie, year, title, short, extended, duration):
+	"""Is this event a broadcast of the movie or series? names: its titles, year: of the movie, duration: seconds."""
+	short = short or ""
+	keys = set().union(*(title_keys(x) for x in names))
+	wanted = bool(title_keys(clean_text(title)) & keys or title_keys(title) & keys)
+	if not wanted and not movie:  # "Tatort: Borowski und ..." is a broadcast of "Tatort"
+		head = search(r"^(.+?)(?::\s| - | \u2013 )", title or "")
+		wanted = bool(head and title_keys(head.group(1)) & keys)
+	if not wanted:
+		return False
+	if not movie:
+		return not search(FILM_WORDS, short, flags=I)
+	text = f"{short}\n{extended or ''}"
+	if search(SERIES_WORDS, short, flags=I) or is_episode(text) or 0 < duration < 40 * 60:
+		return False
+	made = epg_year(text)
+	return not (made and year and abs(made - year) > 1)
+
+
+EPISODE_NAME = r"(?:^|[^a-z0-9])(?:s\d{1,2}[ ._-]*e\d{1,4}|\d{1,2}x\d{2,3})(?!\d)"  # "S01E02", "1x02"
+SEASON_FOLDER = r"^(?:staffel|season|stagione|saison|temporada|kausi|seizoen|sezon|s)[ ._-]*\d{1,2}$"
+
+
+def video_facts(stem, folder, parent, title="", description=""):
+	"""stem: file name without its extension, folder / parent: names of the folders above it, title / description: from the .meta file
+	-> {"keys": forms of the titles it can have, "episode": bool, "film": bool, "year": int or None}"""
+	name = title or stem
+	found = search(EPISODE_NAME, stem, flags=I)
+	season = search(SEASON_FOLDER, folder.strip(), flags=I)
+	names = [name, clean_text(name)]
+	if found:
+		names.append(clean_text(stem[:found.start()]))
+	if season or (found and not clean_text(stem[:found.start()])):  # "Dark/Staffel 1/01 - Title", "Dark/S01E01"
+		names.append(clean_text(parent if season else folder))
+	head = search(r"^(.+?)(?::\s| - | \u2013 )", name)
+	if title and head:  # "Tatort: Borowski und ..." is an episode of "Tatort"
+		names.append(head.group(1))
+	exact = set().union(*(title_keys(x) for x in names[:2]))
+	return {
+		"keys": set().union(*(title_keys(x) for x in names)),
+		"exact": exact,
+		"episode": bool(found or season or is_episode(description) or search(SERIES_WORDS, description, flags=I)),
+		"film": bool(search(FILM_WORDS, description, flags=I)),
+		"year": extract_year(stem) or epg_year(description),
+	}
+
+
+def video_is(facts, media, year, names=()):
+	"""Can this file be the movie or an episode of the series? year: of the title as text. The title itself was compared before."""
+	year = int(year) if str(year).isdigit() else None
+	made = facts["year"]
+	if media == K_MOVIE:
+		wanted = set().union(*(title_keys(x) for x in names))
+		return not facts["episode"] and bool(wanted & facts["exact"]) and not (made and year and abs(made - year) > 1)
+	return media == "tv" and not facts["film"] and (facts["episode"] or not (made and year and made < year - 1))
+
+
+def service_key(ref):
+	"""The same channel as DVB service and as IPTV entry: compared by service, transponder, network and namespace."""
+	parts = ref.split(":")
+	ids = parts[3:7]
+	return ":".join(x.upper() for x in ids) if len(ids) == 4 and ids[0] not in ("", "0") else ref
+
+
+# --------------------------------------------------------------------------
+# recordings and movie files
+# --------------------------------------------------------------------------
+
+def image_size(quality, landscape=False):
+	"""Smallest picture size of TMDB that is large enough for a quality like "500x750"."""
+	if quality == "original":
+		return quality
+	width = int(quality.split("x", 1)[0])
+	return next((f"w{w}" for w in ((300, 780, 1280) if landscape else (185, 342, 500, 780)) if w >= width), "original")
 
 
 # --------------------------------------------------------------------------
@@ -387,7 +521,57 @@ def parse_search_result(item, default_media=K_MOVIE):
 		"cover": cover,
 		"backdrop": item.get(K_BACKDROP),
 		"dept": dept,
+		"votes": votes,
+		"average": item.get(K_AVERAGE) or 0,
+		"genres": item.get("genre_ids") or [],
+		"event": item.get("event"),  # (begin, channel) of the next broadcast
+		"raw": item,
 	}
+
+
+# genres of a series that are no fiction: news, reality, talk
+SHOW_GENRES = {10763, 10764, 10767}
+SORT_RATING, SORT_NEW, SORT_OLD, SORT_TITLE, SORT_EVENT = "rating", "new", "old", "title", "event"
+SHOW_MOVIES, SHOW_SERIES, SHOW_SHOWS, SHOW_COMING = "movies", "series", "shows", "coming"
+
+
+def sort_rows(rows, order):
+	"""Rows in another order; the ones without the value (no votes, no date, no broadcast) come last."""
+	if order == SORT_RATING:  # a 10.0 of two votes is no top title
+		return sorted(rows, key=lambda r: (r["votes"] < 10, -r["average"]))
+	if order == SORT_NEW:
+		return sorted(rows, key=lambda r: r["date"], reverse=True)
+	if order == SORT_OLD:
+		return sorted(rows, key=lambda r: (not r["date"], r["date"]))
+	if order == SORT_TITLE:
+		return sorted(rows, key=lambda r: _fold(r["title"]))
+	if order == SORT_EVENT:
+		return sorted(rows, key=lambda r: (not r["event"], r["event"][0] if r["event"] else 0))
+	return list(rows)
+
+
+def filter_rows(rows, kind, day):
+	"""day: today as YYYY-MM-DD"""
+	def wanted(row):
+		show = row["media"] == "tv" and bool(SHOW_GENRES & set(row["genres"]))
+		return {SHOW_MOVIES: row["media"] == K_MOVIE, SHOW_SERIES: row["media"] == "tv" and not show,
+			SHOW_SHOWS: show, SHOW_COMING: row["date"] > day}.get(kind, True)
+	return [r for r in rows if wanted(r)]
+
+
+FAVOURITE_KEYS = ("id", K_TITLE, "name", K_ORIGINAL_TITLE, K_ORIGINAL_NAME, "original_language", K_RELEASE, K_FIRST_AIR,
+	K_AVERAGE, K_VOTES, K_POSTER, K_BACKDROP, K_PROFILE, "known_for_department", K_OVERVIEW)
+
+
+def favourite_item(item, media):
+	"""The part of a search result or of the details that the list needs."""
+	out = {k: item[k] for k in FAVOURITE_KEYS if item.get(k)}
+	out[K_OVERVIEW] = (out.get(K_OVERVIEW) or "")[:1000]
+	out["genre_ids"] = item.get("genre_ids") or [g.get("id") for g in item.get("genres") or []]
+	out[K_MEDIA] = media
+	if media == K_PERSON:
+		out["known_for"] = [{"name": k.get(K_TITLE) or k.get("name")} for k in item.get("known_for") or []]
+	return out
 
 
 def result_label(row, labels):
@@ -723,6 +907,23 @@ def person_facts(person, labels, today):
 	if imdb:
 		facts.append(f"IMDb: {imdb}")
 	return facts
+
+
+def person_stats(person, today):
+	"""today: YYYY-MM-DD -> (first year, last year, movies, series) of the released work in front of and behind the camera.
+	Talk shows and archive pictures do not count, else every star has a hundred series."""
+	jobs = person.get("combined_credits") or {}
+	works = {}
+	for item in (jobs.get("cast") or []) + (jobs.get("crew") or []):
+		date = item.get(K_RELEASE) or item.get("first_credit_air_date") or item.get(K_FIRST_AIR) or ""
+		guest = search(r"(?:^(?:self|himself|herself|themselves)\b)|(?:archive footage)", item.get(K_CHARACTER) or "", flags=I)
+		if item.get("id") and date and date <= today and not guest and not {10763, 10767} & set(item.get("genre_ids") or []):
+			key = (item.get(K_MEDIA), item["id"])
+			works[key] = min(date, works.get(key, date))
+	born, died = (person.get("birthday") or "")[:4], (person.get("deathday") or "")[:4]
+	years = [x[:4] for x in works.values() if x[:4] > born and (not died or x[:4] <= died)]
+	movies = [x[0] for x in works].count(K_MOVIE)
+	return min(years, default=""), max(years, default=""), movies, len(works) - movies
 
 
 def person_credits(person, episodes_label):

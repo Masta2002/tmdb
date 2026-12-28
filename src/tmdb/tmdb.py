@@ -16,10 +16,10 @@ from importlib.util import find_spec
 from inspect import signature
 import json
 from os import fdopen, makedirs, remove, replace
-from os.path import basename, dirname, exists, getmtime, isdir
+from os.path import basename, dirname, exists, getmtime, isdir, isfile, join
 from re import sub
 from tempfile import mkstemp
-from time import gmtime, localtime, time
+from time import gmtime, localtime, strftime, time
 import shutil
 import subprocess
 
@@ -38,7 +38,7 @@ from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Screens.Setup import Setup
 from Screens.VirtualKeyBoard import VirtualKeyBoard
-from Tools.Directories import resolveFilename, SCOPE_PLUGINS
+from Tools.Directories import resolveFilename, SCOPE_CONFIG, SCOPE_PLUGINS
 
 from enigma import eEPGCache, eServiceReference, eListboxPythonMultiContent, ePicLoad, eSize, eTimer, gFont, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER
 
@@ -47,7 +47,7 @@ import tmdbsimple as tmdb
 from twisted.internet import reactor
 
 from . import _, ngettext, __version__
-from .skins import get_skin, item_height, list_fonts, px, set_text_scale
+from .skins import get_skin, item_height, list_fonts, px, set_backdrop_dim, set_text_scale
 from . import tmdbdata as td
 from .tmdbdata import clean_text, clean_end, extract_year
 
@@ -67,6 +67,7 @@ PLUGIN_DIR = "/usr/lib/enigma2/python/Plugins/Extensions/tmdb/"
 PIC_DIR = f"{PLUGIN_DIR}pic/"
 NO_COVER = f"{PIC_DIR}no_cover.png"
 NO_COVER_P = f"{PIC_DIR}no_cover_p.png"
+BACKDROP_SUFFIX = ".bdp.jpg"  # name of a recording + this
 TEMP_DIR = "/tmp/tmdb/"
 # yt-dlp command line (fallback after the player API): one single (audio+video) http
 # stream up to 1080p, yt-dlp's default clients. They need the JavaScript challenge:
@@ -95,6 +96,9 @@ TV_POPULAR = 8
 TV_TOP_RATED = 9
 TV_ON_THE_AIR = 10
 TV_AIRING_TODAY = 11
+POPULAR_PEOPLE = 12
+DISCOVER = 13
+FAVOURITES = 14
 TV_LISTS = (TV_POPULAR, TV_TOP_RATED, TV_ON_THE_AIR, TV_AIRING_TODAY)
 RELATED_LISTS = (SIMILAR_MOVIES, RECOMENDED_MOVIES)
 
@@ -102,6 +106,8 @@ COLOR_NORMAL = "\\c00f2f2f2"
 COLOR_HIGHLIGHT = "\\c00ffc107"
 COLOR_DIM = 0xa8b0b8
 COLOR_DIM_SELECTED = 0x303030
+COLOR_RECORDED = 0x7ed67e  # title that is already there as a recording
+COLOR_RECORDED_SELECTED = 0x0a5c0a
 
 # translated texts used in more than one place
 T_PREFIX = "TMDB: "
@@ -135,6 +141,10 @@ T_PREV_IMAGE = _("Previous image")
 T_KINDS = _("Backdrops / posters / logos")
 T_FILMOGRAPHY = _("List shows as search results")
 T_EXPAND_SEASON = _("Expand/collapse season")
+T_BROADCASTS = _("Broadcast dates")
+T_FAVOURITE = _("Add to / remove from favourites")
+T_SORT = _("Sort and filter")
+T_BACKDROP_SAVED = _("Backdrop saved!")
 
 # fixed values of the TMDB API (status of a movie / series): shown translated, unknown ones as they come
 STATUS_TEXT = {
@@ -178,6 +188,10 @@ def episodes_text(count):
 	return ngettext("{n} episode", "{n} episodes", count).format(n=count)
 
 
+def years_text(count):
+	return ngettext("{n} year", "{n} years", count).format(n=count)
+
+
 def highlight(text):
 	return f"{COLOR_HIGHLIGHT}{text}{COLOR_NORMAL}"
 
@@ -219,6 +233,110 @@ def media_api(media, item_id):
 	return tmdb.TV(item_id) if media == TV else tmdb.Movies(item_id)
 
 
+def log_text(error):
+	"""The text of an error without the API key: requests puts the whole URL into it"""
+	return sub(r"(api_key=)[^&\s]+", r"\1***", str(error))
+
+
+def tmdb_get(path, **params):
+	"""Request without a method in tmdbsimple 2.9.1 (streaming providers)."""
+	return tmdb.Discover()._GET(path, params)
+
+
+def fetch_details(media, item_id, language, logos=False):
+	"""Everything the details screen and the files next to a recording show."""
+	append = ["credits", "videos", "external_ids", "keywords", "watch/providers"]
+	append.append("release_dates" if media == MOVIE else "content_ratings")
+	params = {}
+	if logos:
+		append.append("images")
+		params["include_image_language"] = language if language == "en" else f"{language},en"
+	if media != MOVIE:
+		append.append("aggregate_credits")
+	data = media_api(media, item_id).info(language=language, append_to_response=",".join(append), include_video_language=video_languages(), **params)
+	if language != "en" and not data.get(td.K_OVERVIEW):
+		data[td.K_OVERVIEW] = english_info(media, item_id).get(td.K_OVERVIEW, "")
+	return data
+
+
+def details_text(info, title):
+	"""Text of the details screen from parse_details(), with colour codes."""
+	head = ", ".join(x for x in (info["genre"], info["country"], info["year"], info["runtime"]) if x)
+	ids = " | ".join(x for x in (info["original_title"] if info["original_title"] not in title else "", f"IMDb {info['imdb']}" if info["imdb"] else "") if x)
+	parts = [
+		highlight(info["tagline"]) if info["tagline"] else "",
+		head, ids,
+		info["overview"] or T_NO_DESCRIPTION,
+		section(T_COLLECTION, info["collection"]),
+		section(_("Keywords"), info["keywords"]),
+		section(_("Spoken languages"), info["languages"]),
+		section(T_SEASONS, info["seasons_text"]),
+		section(T_CAST, info["cast_text"]),
+		section(T_CREW, info["crew_text"]),
+	]
+	return "\n\n".join(p for p in parts if p)
+
+
+def plain_text(text):
+	return sub(r'\\c[0-9a-fA-F]{8}', '', text)
+
+
+class JsonFile:
+	"""Small file in /etc/enigma2, written in one step: a power cut leaves the old one."""
+
+	def __init__(self, name, default):
+		self.path = resolveFilename(SCOPE_CONFIG, name)
+		self.default = default
+
+	def load(self):
+		try:
+			with open(self.path, encoding="utf-8") as handle:
+				data = json.load(handle)
+			return data if isinstance(data, type(self.default)) else self.default.copy()
+		except FileNotFoundError:
+			return self.default.copy()
+		except (OSError, ValueError) as err:
+			print(f"[TMDB] {self.path}: {err}")
+			return self.default.copy()
+
+	def save(self, data):
+		part = f"{self.path}.part"
+		try:
+			with open(part, "w", encoding="utf-8") as handle:
+				json.dump(data, handle, ensure_ascii=False)
+			replace(part, self.path)
+			return True
+		except OSError as err:
+			print(f"[TMDB] {self.path}: {err}")
+			return False
+
+
+class Favourites(JsonFile):
+	def __init__(self):
+		JsonFile.__init__(self, "tmdb_favourites.json", [])
+
+	@staticmethod
+	def same(item, media, item_id):
+		return item.get(td.K_MEDIA) == media and str(item.get("id")) == str(item_id)
+
+	def contains(self, media, item_id):
+		return any(self.same(x, media, item_id) for x in self.load())
+
+	def toggle(self, item, media):
+		"""-> message for the user"""
+		items = self.load()
+		rest = [x for x in items if not self.same(x, media, item.get("id"))]
+		added = len(rest) == len(items)
+		if added:
+			rest.insert(0, td.favourite_item(item, media))
+		if not self.save(rest):
+			return _("The favourites could not be saved.")
+		return _("Added to the favourites.") if added else _("Removed from the favourites.")
+
+
+FAVOURITE_FILE = Favourites()
+
+
 def tv_credits(item_id, language):
 	"""Credits of all seasons, else the last season's."""
 	api = tmdb.TV(item_id)
@@ -230,7 +348,7 @@ def tv_credits(item_id, language):
 		if data:
 			return data
 	except Exception as err:  # older API proxies: plain credits
-		print(f"[TMDB] aggregate_credits failed, using credits: {err}")
+		print(f"[TMDB] aggregate_credits failed, using credits: {log_text(err)}")
 	return tmdb.TV(item_id).credits(language=language)
 
 
@@ -263,7 +381,7 @@ def run_async(func, callback, *args, **kwargs):
 			result, error = func(*args, **kwargs), None
 		except Exception as err:  # any network / API error is reported to the screen
 			result, error = None, err
-			print(f"[TMDB] async error in {getattr(func, '__name__', func)}: {err}")
+			print(f"[TMDB] async error in {getattr(func, '__name__', func)}: {log_text(err)}")
 		reactor.callFromThread(callback, result, error)
 	reactor.callInThread(worker)
 
@@ -570,7 +688,7 @@ def player_url(stream):
 
 
 class TmdbList(MenuList):
-	"""One or two line list: entry = (text, key[, right_text[, second_line]])."""
+	"""One or two line list: entry = (text, key[, right_text[, second_line[, recorded]]])."""
 
 	def __init__(self, two_lines=False):
 		MenuList.__init__(self, [], content=eListboxPythonMultiContent)
@@ -607,7 +725,8 @@ class TmdbList(MenuList):
 			res.append((eListboxPythonMultiContent.TYPE_TEXT, px(10), px(4), text_w, half - px(2), 0, flags, entry[0]))
 			res.append((eListboxPythonMultiContent.TYPE_TEXT, px(10), half, text_w, half - px(4), 1, flags, second, COLOR_DIM, COLOR_DIM_SELECTED))
 		else:
-			res.append((eListboxPythonMultiContent.TYPE_TEXT, px(10), 0, text_w, height, 0, flags, entry[0]))
+			colors = (COLOR_RECORDED, COLOR_RECORDED_SELECTED) if len(entry) > 4 and entry[4] else ()
+			res.append((eListboxPythonMultiContent.TYPE_TEXT, px(10), 0, text_w, height, 0, flags, entry[0], *colors))
 		if right:
 			res.append((eListboxPythonMultiContent.TYPE_TEXT, width - right_w - px(10), 0, right_w, height, 1, RT_HALIGN_RIGHT | RT_VALIGN_CENTER, right))
 		return res
@@ -630,6 +749,7 @@ class TmdbBase(Screen, HelpableScreen):
 
 	def __init__(self, session, pics=()):
 		set_text_scale(int(config.plugins.tmdb.fontsize.value))
+		set_backdrop_dim(int(config.plugins.tmdb.backdropdim.value))
 		self.skin = get_skin(self.layout)  # per instance: the OSD size can change while enigma2 runs
 		Screen.__init__(self, session)
 		HelpableScreen.__init__(self)
@@ -704,6 +824,13 @@ class TmdbBase(Screen, HelpableScreen):
 	def open_setup(self):
 		self.session.open(TmdbConfigScreen)
 
+	def info_box(self, text, timeout=3):
+		self.session.open(MessageBox, text, MessageBox.TYPE_INFO, timeout=timeout)
+
+	def open_broadcasts(self, names, media, year=""):
+		from .broadcasts import TmdbScreenBroadcasts  # loaded only when it is opened
+		self.session.open(TmdbScreenBroadcasts, names, media, year, self.item_id)
+
 	def exit(self):
 		self.close()
 
@@ -732,7 +859,7 @@ class TmdbBase(Screen, HelpableScreen):
 		self["searchinfo"].setText(text)
 
 	def fail(self, error=None):
-		print(f"[TMDB] request failed: {error}")
+		print(f"[TMDB] request failed: {log_text(error)}")
 		self.set_status(T_FAIL)
 
 	# ---------------------------------------------------------------- pictures
@@ -895,6 +1022,10 @@ class TmdbScreen(TmdbBase):
 		self.total_pages = 1
 		self.rows = []
 		self.request = 0
+		self.discover = {}  # {"media", "params"} of the list DISCOVER
+		self.order = ""  # td.SORT_..., "" = as delivered
+		self.kind_filter = ""  # td.SHOW_..., "" = everything
+		self.all_rows = []
 		self.ref = {"id": None, "media": MOVIE, "title": ""}
 		if related:  # (mode, list title, ref): recommendations or similar titles of one movie / series, with paging
 			self.mode, self.list_title, self.ref = related
@@ -911,6 +1042,9 @@ class TmdbScreen(TmdbBase):
 			"prevMarker": (self.prev_page, _("Previous result page")),
 			"nextBouquet": (self.ch_up, _("Previous list page / overview up")),
 			"prevBouquet": (self.ch_down, _("Next list page / overview down")),
+			"6": (self.show_broadcasts, T_BROADCASTS),
+			"7": (self.toggle_favourite, T_FAVOURITE),
+			"0": (self.sort_menu, T_SORT),
 		})
 		self["key_green"].setText(_("Details"))
 		self["key_yellow"].setText(T_EDIT)
@@ -933,10 +1067,31 @@ class TmdbScreen(TmdbBase):
 	# ---------------------------------------------------------------- data
 	def menu(self):
 		options = [(title, mode) for mode, title in self.LISTS]
+		options.append((_("More lists"), "more_lists"))
+		if self.current():
+			options.append((_("Selected title and order"), "title_menu"))
 		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=_("Choose a movie list"), list=options)
+
+	def more_lists(self):
+		options = [(_("Favourites"), FAVOURITES), (_("Popular people"), POPULAR_PEOPLE), (_("Discover movies"), "discover_movies"),
+			(_("Discover series"), "discover_series"), (_("Series from my bouquet"), "bouquet_series")]
+		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=_("More lists"), list=options)
+
+	def title_menu(self):
+		row = self.current()
+		if row:
+			options = [(f"{T_SORT} (0)", "sort_menu")]
+			if row["media"] != PERSON:
+				options.append((f"{T_BROADCASTS} (6)", "show_broadcasts"))
+			known = FAVOURITE_FILE.contains(row["media"], row["id"])
+			options.append((f"{_('Remove from favourites') if known else _('Add to favourites')} (7)", "toggle_favourite"))
+			self.session.openWithCallback(self.menu_callback, ChoiceBox, title=row["title"], list=options)
 
 	def menu_callback(self, choice):
 		if choice is None:
+			return
+		if isinstance(choice[1], str):  # name of a method
+			getattr(self, choice[1])()
 			return
 		if choice[1] in RELATED_LISTS:
 			row = self.current()
@@ -944,11 +1099,150 @@ class TmdbScreen(TmdbBase):
 				self.set_status(_("Select a movie or series first"))
 				return
 			self.ref = {"id": row["id"], "media": row["media"], "title": row["title"]}
-		self.results = None
-		self.list_title = choice[0]
-		self.mode = choice[1]
+		self.start_list(choice[1], choice[0])
+
+	def start_list(self, mode, title, results=None):
+		"""Show another list; results: a handed-over one, it has no pages."""
+		self.results = results
+		self.fixed_title = title if results else ""
+		self.list_title = title
+		self.mode = mode
 		self.page = 1
+		self.order = self.kind_filter = ""
 		self.search()
+
+	# ---------------------------------------------------------------- discover
+	def choose(self, title, options, callback):
+		"""ChoiceBox that calls callback(value, text) of the chosen entry."""
+		def chosen(choice):
+			if choice:
+				callback(choice[1], choice[0])
+		self.session.openWithCallback(chosen, ChoiceBox, title=title, list=options)
+
+	def discover_movies(self):
+		self.discover_menu(MOVIE, _("Discover movies"))
+
+	def discover_series(self):
+		self.discover_menu(TV, _("Discover series"))
+
+	def discover_menu(self, media, title):
+		new = {"sort_by": "first_air_date.desc" if media == TV else "primary_release_date.desc", "vote_count.gte": 3,
+			"first_air_date.lte" if media == TV else "primary_release_date.lte": strftime("%Y-%m-%d")}
+		free = {"with_watch_monetization_types": "free|ads", "watch_region": region()}
+		options = [(_("By genre"), "genre"), (_("By streaming provider"), "provider"), (_("New at a streaming provider"), "new"),
+			(_("Free of charge"), free), (_("Produced in the language of the plugin"), {"with_original_language": lang()})]
+
+		def chosen(value, text):
+			if value == "genre":
+				self.load_choices(media, title, self.fetch_genres, lambda number: {"with_genres": number})
+			elif value in ("provider", "new"):
+				extra = new if value == "new" else {}
+				self.load_choices(media, title, self.fetch_providers, lambda number: {"with_watch_providers": number, "watch_region": region(), **extra})
+			else:
+				self.start_discover(media, f"{title}: {text}", value)
+		self.choose(title, options, chosen)
+
+	@staticmethod
+	def fetch_genres(media, language):
+		api = tmdb.Genres()
+		data = api.tv_list(language=language) if media == TV else api.movie_list(language=language)
+		return [(x.get("name") or "", x["id"]) for x in data.get("genres") or []]
+
+	@staticmethod
+	def fetch_providers(media, language):
+		country = region()
+		data = tmdb_get(f"watch/providers/{media}", watch_region=country, language=language)
+		items = sorted(data.get(td.K_RESULTS) or [], key=lambda x: (x.get("display_priorities") or {}).get(country, 999))
+		return [(x.get(td.K_PROVIDER) or "", x["provider_id"]) for x in items]
+
+	def load_choices(self, media, title, fetch, params):
+		old = self["searchinfo"].getText()
+		self.set_status(T_LOADING)
+
+		def got(options, error):
+			if error or not options:
+				self.fail(error)
+				return
+			self.set_status(old)
+			self.choose(title, options, lambda number, text: self.start_discover(media, f"{title}: {text}", params(number)))
+		self.run_bg(fetch, got, media, lang())
+
+	def start_discover(self, media, title, params):
+		self.discover = {"media": media, "params": {"sort_by": "popularity.desc", **params}}
+		self.start_list(DISCOVER, title)
+
+	def bouquet_series(self):
+		from .broadcasts import BouquetSeries  # loaded only when it is used
+		BouquetSeries(self).start()
+
+	# ---------------------------------------------------------------- one title
+	def show_broadcasts(self):
+		row = self.current()
+		if row and row["media"] != PERSON:
+			self.item_id, self.media = row["id"], row["media"]
+			self.open_broadcasts(td.unique([row["title"], row["otitle"]]), row["media"], row["year"])
+
+	def toggle_favourite(self):
+		row = self.current()
+		if row:
+			self.info_box(FAVOURITE_FILE.toggle(row["raw"], row["media"]))
+			if self.mode == FAVOURITES:
+				self.search()
+
+	# ---------------------------------------------------------------- sort and filter
+	def sort_menu(self):
+		if not self.all_rows:
+			return
+		options = [(_("Default order"), ("order", "")), (_("Best rating first"), ("order", td.SORT_RATING)), (_("Newest first"), ("order", td.SORT_NEW)),
+			(_("Oldest first"), ("order", td.SORT_OLD)), (_("By title"), ("order", td.SORT_TITLE)), (_("Next broadcast first"), ("order", td.SORT_EVENT))]
+		if self.results or self.mode == FAVOURITES:  # complete lists; of the other ones only one page is known
+			options += [(_("Show all"), ("kind_filter", "")), (_("Movies only"), ("kind_filter", td.SHOW_MOVIES)), (_("Series only"), ("kind_filter", td.SHOW_SERIES)),
+				(_("Shows only (news, reality, talk)"), ("kind_filter", td.SHOW_SHOWS)), (_("Not released yet"), ("kind_filter", td.SHOW_COMING))]
+		self.choose(T_SORT, options, self.sort_chosen)
+
+	def sort_chosen(self, value, _text):
+		setattr(self, *value)
+		if self.order == td.SORT_EVENT and value[0] == "order":
+			from .broadcasts import NextBroadcasts  # loaded only when it is used
+			NextBroadcasts(self, [r for r in self.all_rows if not r["event"] and r["media"] != PERSON], self.fill_rows).start()
+		else:
+			self.fill_rows()
+
+	def fill_rows(self):
+		self.rows = td.filter_rows(td.sort_rows(self.all_rows, self.order), self.kind_filter, strftime("%Y-%m-%d"))
+		self.fill_list()
+		if self.rows:
+			self.set_status(self.list_header())
+			self.selection_changed()
+			self.mark_recorded()
+		else:
+			self["overview"].setText("")
+			self.show_pic("cover", NO_COVER)
+			self.set_status(status(T_NO_RESULTS))
+
+	def fill_list(self, index=0):
+		names = media_labels()
+		self["list"].set_entries([(td.result_label(r, names), i, r["vote"], "", r.get("recorded")) for i, r in enumerate(self.rows)], index)
+
+	def mark_recorded(self):
+		"""Titles that are already there as a recording. The folders are read in the background, once for all lists."""
+		if not config.plugins.tmdb.recorded.value or all(r["media"] == PERSON or "recorded" in r for r in self.rows):
+			return
+		from .recordings import RECORDINGS  # loaded only when it is used
+
+		def ready(_result, _error):
+			for row in self.rows:
+				if row["media"] != PERSON:
+					row["recorded"] = RECORDINGS.find(row, self.save_filename)
+			if any(r.get("recorded") for r in self.rows):
+				row = self.current()
+				self.fill_list(self.rows.index(row) if row else 0)
+				if row and row.get("recorded"):
+					self.show_overview(row)
+		if RECORDINGS.fresh():
+			ready(None, None)
+		else:
+			self.run_bg(RECORDINGS.update, ready)
 
 	def search(self):
 		self.set_status(_("Search for %s ...") % self.text if self.mode == DEFAULT else T_LOADING)
@@ -967,6 +1261,11 @@ class TmdbScreen(TmdbBase):
 			return self.fetch_search(page, language)
 		if mode in RELATED_LISTS:
 			return self.fetch_related(mode, page, language)
+		if mode == FAVOURITES:
+			return {td.K_RESULTS: FAVOURITE_FILE.load()}
+		if mode == DISCOVER:
+			api = tmdb.Discover()
+			return (api.tv if self.discover["media"] == TV else api.movie)(page=page, language=language, include_adult=config.plugins.tmdb.adult.value, **self.discover["params"])
 		return self.fetch_list(mode, page, language)
 
 	def fetch_search(self, page, language):
@@ -982,7 +1281,13 @@ class TmdbScreen(TmdbBase):
 			for sep in (" - ", ": "):
 				short = clean_text(self.raw_text.split(sep)[0]) if sep in self.raw_text else ""
 				if short and short != self.text:
-					return search(short, language)
+					data = search(short, language)
+					break
+		if not data.get(td.K_RESULTS):
+			for variant in td.search_variants(self.text):  # "Loewenzahn", "Berg-Doktor"
+				data = search(variant, language)
+				if data.get(td.K_RESULTS):
+					break
 		return data
 
 	def fetch_related(self, mode, page, language):
@@ -1004,6 +1309,7 @@ class TmdbScreen(TmdbBase):
 			TV_TOP_RATED: (lambda: tmdb.TV().top_rated, False),
 			TV_ON_THE_AIR: (lambda: tmdb.TV().on_the_air, False),
 			TV_AIRING_TODAY: (lambda: tmdb.TV().airing_today, False),
+			POPULAR_PEOPLE: (lambda: tmdb.People().popular, False),
 		}
 		if mode not in lists:
 			return {}
@@ -1016,6 +1322,10 @@ class TmdbScreen(TmdbBase):
 	def list_media(self):
 		if self.mode in TV_LISTS:
 			return TV
+		if self.mode == POPULAR_PEOPLE:
+			return PERSON
+		if self.mode == DISCOVER:
+			return self.discover["media"]
 		return self.ref["media"] if self.mode in RELATED_LISTS else self.default_media
 
 	def got_results(self, data, error):
@@ -1028,16 +1338,13 @@ class TmdbScreen(TmdbBase):
 		if self.mode == DEFAULT and not self.results:
 			results = td.sort_results(results, self.text, self.year)
 		media = self.list_media()
-		names = media_labels()
-		self.rows = [td.parse_search_result(r, media) for r in results if r.get("id")]
-		self["list"].set_entries([(td.result_label(r, names), i, r["vote"]) for i, r in enumerate(self.rows)])
-		if not self.rows:
-			self["overview"].setText("")
-			self.show_pic("cover", NO_COVER)
-			self.set_status(_("No results for %s") % self.text)
+		self.all_rows = [td.parse_search_result(r, media) for r in results if r.get("id")]
+		if self.order == td.SORT_EVENT:  # would search the EPG again for every page
+			self.order = ""
+		self.fill_rows()
+		if not self.all_rows:
+			self.set_status(_("No results for %s") % (self.text if self.mode == DEFAULT and not self.fixed_title else self.list_title))
 			return
-		self.set_status(self.list_header())
-		self.selection_changed()
 		self.maybe_auto_open()
 
 	def list_header(self):
@@ -1067,9 +1374,21 @@ class TmdbScreen(TmdbBase):
 		self["rating"].setText(row["rating"])
 		self["date"].setText(td.format_date(row["date"]) or "-")
 		self["title_txt"].setText(_("Known for:") if row["media"] == PERSON else _("Original title:"))
-		waiting = not row["overview"] and lang() != "en" and row["media"] != PERSON
-		self["overview"].setText(row["overview"] or (T_LOADING if waiting else T_NO_DESCRIPTION))
+		self.show_overview(row)
 		self.later(lambda: self.load_selection(row))
+
+	def show_overview(self, row):
+		lines = []
+		if row["event"]:
+			begin, channel = row["event"]
+			lines.append(highlight(f"{strftime('%a %d.%m. %H:%M', localtime(begin))}  {channel}"))
+		if row.get("recorded"):
+			lines.append(f"{highlight(_('Already recorded:'))} {row['recorded']}")
+		if lines:
+			lines.append("")
+		waiting = not row["overview"] and lang() != "en" and row["media"] != PERSON
+		lines.append(row["overview"] or (T_LOADING if waiting else T_NO_DESCRIPTION))
+		self["overview"].setText("\n".join(lines))
 
 	def load_selection(self, row):
 		if self.current() is not row:
@@ -1087,7 +1406,7 @@ class TmdbScreen(TmdbBase):
 	def got_english(self, row, data):
 		row["overview"] = ((data or {}).get(td.K_OVERVIEW) or "").strip() or T_NO_DESCRIPTION
 		if self.current() is row:
-			self["overview"].setText(row["overview"])
+			self.show_overview(row)
 
 	def ok(self):
 		row = self.current()
@@ -1132,6 +1451,7 @@ class TmdbScreen(TmdbBase):
 			self.mode = DEFAULT
 			self.results = None
 			self.fixed_title = ""
+			self.order = self.kind_filter = ""
 			self.page = 1
 			self.auto_opened = True  # no auto-open after a manual search
 			self.search()
@@ -1148,30 +1468,69 @@ class TmdbScreen(TmdbBase):
 # Files next to the recording / movie file
 # ============================================================================
 class SaveFiles:
-	"""For screens with session and save_filename (path of the recording or movie, "" without one)."""
+	"""For screens with session and save_filename (path of the recording, movie or folder, "" without one)."""
 	save_filename = ""
 
+	@staticmethod
+	def file_base(path):
+		"""Files of a folder have its name and are inside of it: enigma2 and EMC look there."""
+		if isdir(path):
+			path = path.rstrip("/")
+			return join(path, basename(path))
+		return clean_end(path)
+
+	def is_folder(self):
+		return isdir(self.save_filename)
+
 	def target(self, suffix):
-		return f"{clean_end(self.save_filename)}{suffix}"
+		return f"{self.file_base(self.save_filename)}{suffix}"
 
 	@staticmethod
 	def resize_copy(src, dst, quality):
-		if Image and quality != "original":
-			width, height = quality.split("x", 1)
-			img = Image.open(src).convert("RGB")
-			img = img.resize((int(width), int(height)), getattr(Image, "Resampling", Image).LANCZOS)
-			img.save(dst, "JPEG", quality=90)
-		else:
-			shutil.copy(src, dst)
+		part = f"{dst}.part"  # a full disk leaves the old file as it was
+		try:
+			if Image and quality != "original":
+				width, height = quality.split("x", 1)
+				img = Image.open(src).convert("RGB")
+				img = img.resize((int(width), int(height)), getattr(Image, "Resampling", Image).LANCZOS)
+				img.save(part, "JPEG", quality=90)
+			else:
+				shutil.copyfile(src, part)
+			replace(part, dst)
+		finally:
+			if exists(part):
+				remove(part)
+
+	@staticmethod
+	def copy_folder_image(cover):
+		"""folder.jpg: shown by enigma2 for every file of the folder without an own cover."""
+		shutil.copyfile(cover, join(dirname(cover), "folder.jpg"))
 
 	def save_image(self, src, suffix, quality, message):
 		if not (exists(self.save_filename) and exists(src)):
 			return
 		try:
 			self.resize_copy(src, self.target(suffix), quality)
+			if suffix == ".jpg" and self.is_folder() and config.plugins.tmdb.folderimage.value:
+				self.copy_folder_image(self.target(suffix))
 			self.session.open(MessageBox, message, type=MessageBox.TYPE_INFO, timeout=3)
 		except (OSError, ValueError) as err:
-			print(f"[TMDB] Error saving {suffix}: {err}")
+			print(f"[TMDB] Error saving {suffix}: {log_text(err)}")
+			self.session.open(MessageBox, _("The picture could not be saved."), type=MessageBox.TYPE_ERROR, timeout=5)
+
+	def download_image(self, path, suffix, quality, message):
+		"""Load a picture of TMDB in the size that is needed and save it."""
+		size = "original" if quality == "original" else td.image_size(quality, suffix == BACKDROP_SUFFIX)
+
+		def got(file_name, error):
+			if error:
+				self.session.open(MessageBox, _("The picture could not be loaded."), type=MessageBox.TYPE_ERROR, timeout=5)
+			else:
+				self.save_image(file_name, suffix, quality, message)
+		self.run_bg(download_file, got, td.image_url(path, size), f"{TEMP_DIR}save-{size}-{basename(path)}")
+
+	def save_logo(self, path):
+		self.download_image(path, ".logo.png", "original", _("Title logo saved!"))
 
 	def save_text(self, text):
 		if exists(self.save_filename) and text:
@@ -1220,12 +1579,47 @@ class SaveFiles:
 			return
 		self.session.open(MessageBox, _("EIT file saved!"), type=MessageBox.TYPE_INFO, timeout=3)
 
-	def delete_eit(self):
-		try:
-			remove(self.target(".eit"))
-			self.session.open(MessageBox, _("EIT file deleted!"), type=MessageBox.TYPE_INFO, timeout=3)
-		except OSError as err:
-			print(f"[TMDB] Error deleting EIT file! {err}")
+	def saved_files(self):
+		"""Pictures and texts that are there -> [(name for the user, path)]"""
+		if not exists(self.save_filename):
+			return []
+		names = [(_("Cover"), ".jpg"), (_("Backdrop"), BACKDROP_SUFFIX), (_("Title logo"), ".logo.png"), (_("Description (TXT file)"), ".txt")]
+		if not self.is_folder():
+			names.append((_("Description (EIT file)"), ".eit"))
+		files = [(name, self.target(suffix)) for name, suffix in names]
+		if self.is_folder():
+			files.insert(1, (_("Cover"), join(dirname(self.target(".jpg")), "folder.jpg")))
+		return [x for x in files if isfile(x[1])]
+
+	def delete_menu(self):
+		files = self.saved_files()
+		if not files:
+			self.info_box(_("There are no saved files."))
+			return
+		options = [(f"{name}: {basename(path)}", [path]) for name, path in files]
+		own = [path for _name, path in files if not path.endswith(".eit")]
+		if len(own) > 1:  # the EIT file of a recording comes from the EPG: only on its own
+			options.append((_("All pictures and the TXT file"), own))
+
+		def chosen(choice):
+			if choice:
+				names = "\n".join(basename(x) for x in choice[1])
+				question = f"{_('Really delete these files?')}\n\n{names}"
+				self.session.openWithCallback(lambda answer: self.delete_files(choice[1]) if answer else None, MessageBox, question, MessageBox.TYPE_YESNO, default=False)
+		self.session.openWithCallback(chosen, ChoiceBox, title=_("Delete saved files"), list=options)
+
+	def delete_files(self, paths):
+		failed = []
+		for path in paths:
+			try:
+				remove(path)
+			except OSError as err:
+				print(f"[TMDB] Error deleting {path}: {err}")
+				failed.append(basename(path))
+		if failed:
+			self.session.open(MessageBox, f"{_('Could not be deleted:')}\n\n" + "\n".join(failed), type=MessageBox.TYPE_ERROR, timeout=8)
+		else:
+			self.info_box(_("Deleted!"))
 
 
 # ============================================================================
@@ -1264,6 +1658,8 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 			"3": (self.open_gallery, T_IMAGES),
 			"4": (self.open_reviews, T_REVIEWS),
 			"5": (self.key_five, f"{T_SEASONS} / {T_RECOMMENDATIONS}"),
+			"6": (self.show_broadcasts, T_BROADCASTS),
+			"7": (self.toggle_favourite, T_FAVOURITE),
 		})
 		captions = {"year": _("Release:"), "runtime": _("Runtime:"), "country": _("Countries:"), "genre": _("Genre:"),
 			"director": _("Director:"), "author": _("Author:"), "studio": _("Studio:"), "extra": _("Info:"), "providers": _("Streaming:")}
@@ -1290,19 +1686,7 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 		self.run_bg(self.fetch, self.got_details, lang())
 
 	def fetch(self, language):
-		append = ["credits", "videos", "external_ids", "keywords", "watch/providers"]
-		append.append("release_dates" if self.movie else "content_ratings")
-		params = {}
-		if self.wants_logo():
-			append.append("images")
-			params["include_image_language"] = language if language == "en" else f"{language},en"
-		if not self.movie:
-			append.append("aggregate_credits")
-		api = media_api(self.media, self.item_id)
-		data = api.info(language=language, append_to_response=",".join(append), include_video_language=video_languages(), **params)
-		if language != "en" and not data.get(td.K_OVERVIEW):
-			data[td.K_OVERVIEW] = english_info(self.media, self.item_id).get(td.K_OVERVIEW, "")
-		return data
+		return fetch_details(self.media, self.item_id, language, self.wants_logo() or bool(self.save_filename))
 
 	# ---------------------------------------------------------------- title logo
 	def wants_logo(self):
@@ -1378,21 +1762,8 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 		self["votes_brackets"].setText(f"({info['votes']})")
 
 	def show_text(self, info):
-		head = ", ".join(x for x in (info["genre"], info["country"], info["year"], info["runtime"]) if x)
-		ids = " | ".join(x for x in (info["original_title"] if info["original_title"] not in self.mname else "", f"IMDb {info['imdb']}" if info["imdb"] else "") if x)
-		parts = [
-			highlight(info["tagline"]) if info["tagline"] else "",
-			head, ids,
-			info["overview"] or T_NO_DESCRIPTION,
-			section(T_COLLECTION, info["collection"]),
-			section(_("Keywords"), info["keywords"]),
-			section(_("Spoken languages"), info["languages"]),
-			section(T_SEASONS, info["seasons_text"]),
-			section(T_CAST, info["cast_text"]),
-			section(T_CREW, info["crew_text"]),
-		]
-		text = "\n\n".join(p for p in parts if p)
-		self.text = sub(r'\\c[0-9a-fA-F]{8}', '', text)
+		text = details_text(info, self.mname)
+		self.text = plain_text(text)
 		self["fulldescription"].setText(text)
 
 	def show_certification(self, info):
@@ -1449,7 +1820,15 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 		self.session.open(TmdbScreenCast, self.mname, self.item_id, self.media, people=people, seasons=self.details.get("seasons"))
 
 	def open_gallery(self):
-		self.session.open(TmdbScreenGallery, self.mname, self.item_id, self.media)
+		self.session.open(TmdbScreenGallery, self.mname, self.item_id, self.media, self.save_filename)
+
+	def show_broadcasts(self):
+		names = td.unique([self.mname, *td.item_titles(self.details)])
+		self.open_broadcasts(names, self.media, (self.details.get(td.K_RELEASE) or "")[:4])
+
+	def toggle_favourite(self):
+		if self.details:
+			self.info_box(FAVOURITE_FILE.toggle(self.details, self.media))
 
 	def open_reviews(self):
 		self.session.open(TmdbScreenReviews, self.mname, self.item_id, self.media)
@@ -1471,11 +1850,26 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 		collection = (self.details or {}).get("belongs_to_collection")
 		if collection:
 			options.append((f"{T_COLLECTION}: {collection.get('name', '')}", "collection"))
+		options.append((T_BROADCASTS, "broadcasts"))
+		if self.details:
+			known = FAVOURITE_FILE.contains(self.media, self.item_id)
+			options.append((_("Remove from favourites") if known else _("Add to favourites"), "favourite"))
 		if self.info and subs_support():
 			options.append((_("Search subtitles"), "subtitles"))
 		if self.save_filename:
-			options += [(_("Save movie description"), "txt"), (_("Save movie description as EIT file"), "save_eit"), (_("Delete movie EIT file"), "eit"), (_("Save movie cover"), "cover"),
-				(_("Save movie backdrop"), "backdrop"), (_("Save backdrop as cover"), "backdrop_cover"), (_("Save description + cover + backdrop"), "all")]
+			options.append((_("Save or delete files"), "files"))
+		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=self.mname, list=options)
+
+	def file_menu(self):
+		options = [(_("Save description + cover + backdrop"), "all"), (_("Save movie description"), "txt")]
+		if not self.is_folder():
+			options.append((_("Save movie description as EIT file"), "save_eit"))
+		options += [(_("Save movie cover"), "cover"), (_("Save movie backdrop"), "backdrop"), (_("Save backdrop as cover"), "backdrop_cover")]
+		if td.title_logo(self.details, lang()):
+			options.append((_("Save title logo"), "logo"))
+		options.append((_("Choose the picture to save"), "gallery"))
+		if self.saved_files():
+			options.append((_("Delete saved files"), "delete"))
 		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=self.mname, list=options)
 
 	def menu_callback(self, choice):
@@ -1483,8 +1877,9 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 			return
 		actions = {
 			"trailers": self.open_trailers, "gallery": self.open_gallery, "reviews": self.open_reviews,
-			"cast": self.open_cast, "seasons": self.open_seasons, "txt": self.create_txt, "eit": self.delete_eit,
-			"save_eit": self.save_eit, "subtitles": self.search_subtitles,
+			"cast": self.open_cast, "seasons": self.open_seasons, "txt": self.create_txt, "delete": self.delete_menu, "files": self.file_menu,
+			"save_eit": self.save_eit, "subtitles": self.search_subtitles, "broadcasts": self.show_broadcasts, "favourite": self.toggle_favourite,
+			"logo": lambda: self.save_logo(td.title_logo(self.details, lang())),
 			"cover": self.save_cover, "backdrop": self.save_backdrop, "backdrop_cover": self.save_backdrop_cover, "all": self.save_all,
 		}
 		if choice[1] in actions:
@@ -1522,7 +1917,7 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 			self.save_image(self.cover_name, ".jpg", config.plugins.tmdb.coverQuality.value, _("Cover saved!"))
 
 	def save_backdrop(self):
-		self.save_image(self.backdrop_name(), ".bdp.jpg", config.plugins.tmdb.backdropQuality.value, _("Backdrop saved!"))
+		self.save_image(self.backdrop_name(), BACKDROP_SUFFIX, config.plugins.tmdb.backdropQuality.value, T_BACKDROP_SAVED)
 
 	def save_backdrop_cover(self):
 		self.save_image(self.backdrop_name(), ".jpg", config.plugins.tmdb.backdropQuality.value, _("Cover saved!"))
@@ -1548,7 +1943,7 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 			from Plugins.Extensions.SubsSupport.subtitles import E2SubsSeeker, SubsSearch, initSubsSettings
 			settings = initSubsSettings().search
 			titles = td.subtitle_titles(self.plain_title(), self.info["year"], self.movie, basename(self.save_filename))
-			self.session.open(SubsSearch, E2SubsSeeker(self.session, settings), settings, filepath=self.save_filename or None, searchTitles=titles, standAlone=True)
+			self.session.open(SubsSearch, E2SubsSeeker(self.session, settings), settings, filepath=None if self.is_folder() else self.save_filename or None, searchTitles=titles, standAlone=True)
 		except Exception as err:  # other plugin, other version: must not take enigma2 down
 			print(f"[TMDB] SubsSupport: {err}")
 			self.session.open(MessageBox, _("SubsSupport could not be opened."), type=MessageBox.TYPE_ERROR, timeout=5)
@@ -1810,10 +2205,19 @@ class TmdbScreenPerson(TmdbBase):
 		if 0 < gender < 4:
 			facts.insert(2, f"{_('Gender')}: {(_('Female'), _('Male'), _('Non-binary'))[gender - 1]}")
 		self["data"].setText("\n".join(facts))
+		career = []
+		first, last, movies, series = td.person_stats(person, strftime("%Y-%m-%d"))
+		if first:
+			years = int(last) - int(first)
+			career.append(f"{_('Career')}: {first if first == last else f'{first} - {last}'}{f' ({years_text(years)})' if years else ''}")
+		if movies or series:
+			counts = [ngettext("{n} movie", "{n} movies", movies).format(n=movies) if movies else "", ngettext("{n} series", "{n} series", series).format(n=series) if series else ""]
+			career.append(f"{_('Works')}: {', '.join(x for x in counts if x)}")
 		aka = person.get("also_known_as") or []
 		filmography = td.person_credits(person, episodes_text)
 		parts = [
 			f"{_('Known as: ')}{', '.join(aka[:3])}" if aka else "",
+			"\n".join(career),
 			person.get("biography") or T_NO_DESCRIPTION,
 			section(_("Known acting credits"), "\n".join(c[0] for c in filmography)),
 		]
@@ -1972,7 +2376,11 @@ class TmdbScreenSeason(TmdbBase, SaveFiles):
 		entry = self.current()
 		if not entry:
 			return
-		options = [(_("Save description"), "txt"), (_("Save description as EIT file"), "eit"), (_("Save picture as cover"), "cover")]
+		options = [(_("Save description"), "txt"), (_("Save picture as cover"), "cover")]
+		if entry["index"] is None:
+			options.append((_("Save picture as backdrop"), "backdrop"))
+		if not self.is_folder():
+			options.insert(1, (_("Save description as EIT file"), "eit"))
 
 		def chosen(choice):
 			if choice:
@@ -1990,6 +2398,8 @@ class TmdbScreenSeason(TmdbBase, SaveFiles):
 			self.save_text(f"{self.mname}\n{name}\n\n{text}".strip())
 		elif what == "eit":
 			self.ask_eit(self.mname, name, text, entry.get("runtime"))
+		elif what == "backdrop":
+			self.save_image(self.picture_file(entry), BACKDROP_SUFFIX, config.plugins.tmdb.backdropQuality.value, T_BACKDROP_SAVED)
 		else:  # episodes have a landscape picture, seasons a poster
 			quality = config.plugins.tmdb.backdropQuality if entry["index"] is None else config.plugins.tmdb.coverQuality
 			self.save_image(self.picture_file(entry), ".jpg", quality.value, _("Cover saved!"))
@@ -2184,12 +2594,13 @@ class TmdbScreenTrailers(TmdbBase):
 # ============================================================================
 # Image gallery
 # ============================================================================
-class TmdbScreenGallery(TmdbBase):
+class TmdbScreenGallery(TmdbBase, SaveFiles):
 	layout = "TmdbScreenGallery"  # built-in skin, see skins.py
 	KINDS = ("backdrops", "posters", "logos")
 
-	def __init__(self, session, mname, fid, media):
+	def __init__(self, session, mname, fid, media, save_filename=""):
 		TmdbBase.__init__(self, session, [f"thumb{i}" for i in range(THUMB_SLOTS)])
+		self.save_filename = save_filename
 		self.mname = mname
 		self.item_id = str(fid)
 		self.media = media
@@ -2206,7 +2617,9 @@ class TmdbScreenGallery(TmdbBase):
 			"prevBouquet": (self.jump_forward, _("Forward 9 images")),
 			"green": (self.next_kind, T_KINDS),
 			"yellow": (self.prev_kind, T_KINDS),
+			"blue": (self.save_menu, _("Save")) if save_filename else (self.open_setup, T_SETUP),
 		})
+		self["key_blue"].setText(_("Save") if save_filename else T_SETUP)
 		self["info"] = Label("")
 		self.names = {"backdrops": _("Backdrops"), "posters": _("Posters"), "logos": _("Logos")}
 		self.onLayoutFinish.append(self.start)
@@ -2273,6 +2686,31 @@ class TmdbScreenGallery(TmdbBase):
 					lambda slot=slot, image=image: self.image_at(self.index + slot - half) is image)
 			else:
 				self.show_pic(widget, None)
+
+	def save_menu(self):
+		image = self.image_at(self.index)
+		if not image:
+			return
+		if self.kind == "logos":
+			options = [(_("Save title logo"), "logo")] if image["path"].endswith(".png") else []
+		else:
+			options = [(_("Save picture as cover"), "cover"), (_("Save picture as backdrop"), "backdrop")]
+			if self.kind == "backdrops":
+				options.reverse()
+
+		def chosen(choice):
+			if not choice:
+				return
+			settings = config.plugins.tmdb
+			if choice[1] == "logo":
+				self.save_logo(image["path"])
+			elif choice[1] == "backdrop":
+				self.download_image(image["path"], BACKDROP_SUFFIX, settings.backdropQuality.value, T_BACKDROP_SAVED)
+			else:  # the picture keeps its shape
+				quality = settings.backdropQuality if self.kind == "backdrops" else settings.coverQuality
+				self.download_image(image["path"], ".jpg", quality.value, _("Cover saved!"))
+		if options:
+			self.session.openWithCallback(chosen, ChoiceBox, title=basename(self.save_filename.rstrip("/")), list=options)
 
 	def step(self, delta):
 		if self.kind_items():

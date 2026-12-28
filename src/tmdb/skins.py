@@ -11,8 +11,8 @@
 #
 # "Hybrid": a <screen name="..."> with one of the class names below in the
 # active skin (TmdbScreen, TmdbScreenMovie, TmdbScreenCast, TmdbScreenPerson,
-# TmdbScreenSeason, TmdbScreenReviews, TmdbScreenTrailers, TmdbScreenGallery)
-# replaces the built-in one; every widget is optional there.
+# TmdbScreenSeason, TmdbScreenReviews, TmdbScreenTrailers, TmdbScreenGallery,
+# TmdbScreenBroadcasts) replaces the built-in one; every widget is optional there.
 #######################################################################
 from os import makedirs
 from os.path import exists, isdir
@@ -32,6 +32,7 @@ BASE_WIDTH = 1920.0
 FACTOR = 1.0
 FONT_FACTOR = 1.0
 TEXT_SCALE = 1.0  # setting "Font size"
+BACKDROP_DIM = 100  # setting "Darkness of the backdrop", percent
 
 PIC = "/usr/lib/enigma2/python/Plugins/Extensions/tmdb/pic/"
 UI_CACHE = "/tmp/tmdb_ui/"
@@ -63,6 +64,11 @@ def update_scale():
 def set_text_scale(percent):
 	global TEXT_SCALE  # noqa: PLW0603 - like FACTOR
 	TEXT_SCALE = percent / 100.0
+
+
+def set_backdrop_dim(percent):
+	global BACKDROP_DIM  # noqa: PLW0603 - like FACTOR
+	BACKDROP_DIM = percent
 
 
 def px(value):
@@ -99,7 +105,7 @@ def make_overlay(width, height):
 	"""Dark vignette over the backdrop: stronger on the left and at the bottom."""
 	if Image is None:
 		return None
-	name = f"overlay_{width}x{height}.png"
+	name = f"overlay_{width}x{height}_{BACKDROP_DIM}.png"
 	if exists(f"{UI_CACHE}{name}"):
 		return f"{UI_CACHE}{name}"
 	small = Image.new("RGBA", (96, 54))
@@ -107,7 +113,7 @@ def make_overlay(width, height):
 	for y in range(54):
 		for x in range(96):
 			alpha = 150 + int(60 * (1 - x / 95.0) ** 2) + int(45 * (y / 53.0) ** 3)
-			pixels[x, y] = (8, 10, 16, min(240, alpha))
+			pixels[x, y] = (8, 10, 16, min(250, min(240, alpha) * BACKDROP_DIM // 100))
 	return _save(small.resize((width, height), Image.BILINEAR), name)
 
 
@@ -362,6 +368,17 @@ _GALLERY = screen(
 	f'<eLabel position="864,887" size="4,110" backgroundColor="{C_ACCENT}" zPosition="0"/>',
 	f'<eLabel position="1046,887" size="4,110" backgroundColor="{C_ACCENT}" zPosition="0"/>',
 	_GALLERY_STRIP,
+)
+
+_BROADCASTS = screen(
+	panel(40, 115, 1080, 870), listbox(60, 125, 1040, 850),
+	panel(1140, 115, 740, 870, "card"),
+	pixmap("picon", 1160, 135, 220, 132),
+	label("channel", 1400, 135, 460, 80, 32, C_ACCENT),
+	label("time", 1400, 220, 460, 44, 27, extra=NOWRAP),
+	label("name", 1160, 285, 700, 80, 30),
+	'<eLabel position="1160,375" size="700,1" backgroundColor="#00505860"/>',
+	label("data", 1160, 387, 700, 585, 27),
 	keys=("red", "green", "yellow"),
 )
 
@@ -374,6 +391,7 @@ RAW_SKINS = {
 	"TmdbScreenReviews": _REVIEWS,
 	"TmdbScreenTrailers": _TRAILERS,
 	"TmdbScreenGallery": _GALLERY,
+	"TmdbScreenBroadcasts": _BROADCASTS,
 }
 
 _CACHE = {}
@@ -381,7 +399,7 @@ _CACHE = {}
 
 def get_skin(name):
 	"""Skin XML scaled to the current OSD size, built (and its PNGs generated) once per OSD and font size."""
-	key = (name, update_scale(), TEXT_SCALE)
+	key = (name, update_scale(), TEXT_SCALE, BACKDROP_DIM)
 	if key not in _CACHE:
 		_CACHE[key] = scale_skin(RAW_SKINS[name].replace(CAST_STRIP, cast_strip()))
 	return _CACHE[key]
