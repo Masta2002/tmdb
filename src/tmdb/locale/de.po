@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:09+0100\n"
+"POT-Creation-Date: 2026-12-28 19:24+0100\n"
 "PO-Revision-Date: 2023-07-29 21:48+0200\n"
 "Last-Translator: schomi <schomi@vuplus-support.org>\n"
 "Language-Team: schomi <schomi@vuplus-support.org>\n"
@@ -130,9 +130,6 @@ msgstr "Nach Streaming-Anbieter"
 
 msgid "By title"
 msgstr "Nach Titel"
-
-msgid "CH+/-  < >: page   MENU: setup"
-msgstr "CH+/-  < >: Seite   MENU: Einstellungen"
 
 msgid "CH+/-: scroll text"
 msgstr "CH+/-: Text blättern"
@@ -358,6 +355,9 @@ msgstr "Größer"
 
 msgid "Last episode"
 msgstr "Letzte Folge"
+
+msgid "List end, FF/REW: page   MENU: setup"
+msgstr "Listenende, FF/REW: Seite   MENU: Setup"
 
 msgid "List shows as search results"
 msgstr "Filmografie als Suchergebnisse anzeigen"

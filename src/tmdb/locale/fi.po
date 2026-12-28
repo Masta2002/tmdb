@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:09+0100\n"
+"POT-Creation-Date: 2026-12-28 19:24+0100\n"
 "PO-Revision-Date: 2026-12-23 19:20+0200\n"
 "Last-Translator: orlandox\n"
 "Language-Team: orlandox\n"
@@ -126,9 +126,6 @@ msgstr ""
 
 msgid "By title"
 msgstr ""
-
-msgid "CH+/-  < >: page   MENU: setup"
-msgstr "CH+/-  < >: sivu   MENU: asetukset"
 
 msgid "CH+/-: scroll text"
 msgstr "CH+/-: vieritä tekstiä"
@@ -354,6 +351,9 @@ msgstr ""
 
 msgid "Last episode"
 msgstr "Viimeisin jakso"
+
+msgid "List end, FF/REW: page   MENU: setup"
+msgstr "Listan loppu, FF/REW: sivu   MENU: asetukset"
 
 msgid "List shows as search results"
 msgstr "Lista näkyy hakutuloksina"

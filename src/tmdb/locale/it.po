@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:09+0100\n"
+"POT-Creation-Date: 2026-12-28 19:24+0100\n"
 "PO-Revision-Date: 2026-12-20 12:00+0100\n"
 "Last-Translator: Lululla\n"
 "Language-Team: Italian <>\n"
@@ -132,9 +132,6 @@ msgstr ""
 
 msgid "By title"
 msgstr ""
-
-msgid "CH+/-  < >: page   MENU: setup"
-msgstr "CH+/-  < >: pagina   MENU: impostazioni"
 
 msgid "CH+/-: scroll text"
 msgstr "CH+/-: scorri testo"
@@ -360,6 +357,9 @@ msgstr ""
 
 msgid "Last episode"
 msgstr "Ultimo episodio"
+
+msgid "List end, FF/REW: page   MENU: setup"
+msgstr "Fine lista, FF/REW: pagina   MENU: setup"
 
 msgid "List shows as search results"
 msgstr "Mostra la filmografia come risultati"
