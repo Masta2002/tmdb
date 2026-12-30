@@ -17,7 +17,7 @@ class TmdbScreenAbout(TmdbBase):
 
 	def __init__(self, session):
 		TmdbBase.__init__(self, session)
-		self.set_actions({"ok": (self.exit, _("Exit"))})
+		self.setActions({"ok": (self.exit, _("Exit"))})
 		self["searchinfo"].setText(_("About TMDB"))
 		lines = (
 			(_("Version"), __version__),
