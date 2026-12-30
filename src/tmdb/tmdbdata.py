@@ -145,7 +145,7 @@ def clean_text(text):
 	for word in CUTLIST:  # release tags only between separators: "The Complete Guide" keeps "Complete"
 		text = sub(r'[-_.+]' + word + r'(?=[-_.+]|$)', '+', text, flags=I)
 	# a year only in file name style ("Alien.1979.1080p", "Alien (1979)"): "Blade Runner 2049" keeps its number
-	text = sub(r'(?:[._](?:19|20)\d\d|\s*\((?:19|20)\d\d\))[-_.+ ]*$', '', text)
+	text = sub(r'(?:[._](?:19|20)\d\d|\((?:19|20)\d\d\))$', '', text.rstrip('-_.+ '))
 	text = text.replace('.', ' ').replace('_', ' ').replace('+', ' ')
 	text = text.replace(' - ', ' ')
 	for junk in EPG_JUNK:
@@ -459,7 +459,7 @@ def format_money(value):
 		return ""
 	if value <= 0:
 		return ""
-	if value >= 1000000000:
+	if value >= 999950000:  # from here on rounded to 1000 M
 		return f"$ {value / 1000000000:.2f} B"
 	if value >= 1000000:
 		return f"$ {value / 1000000:.1f} M"
@@ -488,7 +488,9 @@ def age_from(birthday, deathday=None, today=None):
 		end = [int(x) for x in deathday[:10].split("-")] if deathday else list(today)
 	except (TypeError, ValueError, AttributeError):
 		return None
-	return end[0] - born[0] - ((end[1], end[2]) < (born[1], born[2]))
+	if len(born) != 3 or len(end) != 3:  # only the year is known
+		return None
+	return end[0] - born[0] - (end[1:] < born[1:])
 
 
 def strip_html(text):
@@ -511,7 +513,7 @@ def _result_score(item, query, year):
 	date = item_date(item)[:4]
 	if year and date.isdigit():
 		diff = abs(int(date) - year)
-		score -= 20 if diff == 0 else (5 if diff == 1 else 0)
+		score -= {0: 20, 1: 5}.get(diff, 0)
 	if item.get(K_MEDIA) == K_PERSON:
 		score += 3
 	return score
@@ -648,7 +650,8 @@ def _logo_for(country, value, exists):
 	else:
 		match = search(r'\d+', value)
 		if match:
-			name = f"age_{int(match.group(0))}"
+			age = int(match.group(0))
+			name = f"age_{age}" if age else "fsk_0"
 		elif value.upper() in ALL_AGES:
 			name = "fsk_0"
 		else:
@@ -913,11 +916,9 @@ def parse_review(review):
 	return {
 		"author": review.get("author") or details.get("username") or "",
 		"rating": f"{int(rating)}/10" if rating else "",
-		"stars": int(round(rating / 2)) if rating else 0,
 		"date": format_date((review.get("created_at") or "")[:10]),
 		"avatar": avatar_url(details.get("avatar_path")),
 		"content": strip_html(review.get("content", "")).strip(),
-		"url": review.get("url") or "",
 	}
 
 
@@ -947,7 +948,7 @@ def person_stats(person, today):
 	works = {}
 	for item in (jobs.get("cast") or []) + (jobs.get("crew") or []):
 		date = item.get(K_RELEASE) or item.get("first_credit_air_date") or item.get(K_FIRST_AIR) or ""
-		guest = search(r"(?:^(?:self|himself|herself|themselves)\b)|(?:archive footage)", item.get(K_CHARACTER) or "", flags=I)
+		guest = search(r"^(?:self|himself|herself|themselves)\b|archive footage", item.get(K_CHARACTER) or "", flags=I)
 		if item.get("id") and date and date <= today and not guest and not {10763, 10767} & set(item.get("genre_ids") or []):
 			key = (item.get(K_MEDIA), item["id"])
 			works[key] = min(date, works.get(key, date))

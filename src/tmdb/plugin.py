@@ -78,7 +78,7 @@ def load_module(session):
 	try:
 		from . import tmdb  # lazy import: keeps enigma2 start-up fast and survives a missing dependency
 		return tmdb
-	except (ImportError, OSError) as err:  # OSError: the skin panels could not be written to /tmp
+	except ImportError as err:
 		print(f"{LOG} import error: {err}")
 		from Screens.MessageBox import MessageBox
 		session.open(MessageBox, _("TMDB: missing dependency (%s).\nInstall it with:\nopkg update && opkg install python3-requests python3-pillow python3-tmdbsimple") % err, MessageBox.TYPE_ERROR)

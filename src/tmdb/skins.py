@@ -3,7 +3,7 @@
 # TMDB plugin - hybrid skin
 #
 # Every screen is designed once on a 1920x1080 grid and scaled at runtime
-# to the real OSD size (HD 1280x720, FHD 1920x1080, UHD 3840x2160).
+# to the real OSD size (HD 1280x720, FHD 1920x1080, WQHD 2560x1440).
 #
 # Semi-transparent panels are PNG files generated for the exact size with
 # PIL and drawn with alphatest="blend": an eLabel with an alpha colour
@@ -18,8 +18,8 @@
 # and key_blue.png in the folder "tmdb" of the active skin, for example
 # /etc/enigma2/MetrixHD/tmdb/key_red.png. Without them: coloured bars.
 #######################################################################
-from os import makedirs
-from os.path import dirname, exists, isdir, join
+from os import makedirs, remove, replace
+from os.path import dirname, exists, join
 from re import search, sub
 from xml.sax.saxutils import escape
 
@@ -91,11 +91,17 @@ def px(value):
 # --------------------------------------------------------------------------
 
 def _save(img, name):
-	if not isdir(UI_CACHE):
-		makedirs(UI_CACHE, exist_ok=True)
 	path = f"{UI_CACHE}{name}"
-	if not exists(path):
-		img.save(path)
+	part = f"{path}.part"
+	try:
+		makedirs(UI_CACHE, exist_ok=True)
+		img.save(part, "PNG")
+		replace(part, path)
+	except OSError as err:  # /tmp is full: the screen opens with plain areas
+		print(f"[TMDB] {path}: {err}")
+		if exists(part):
+			remove(part)
+		path = None
 	return path
 
 
@@ -321,7 +327,12 @@ _SEARCH = screen(
 
 def cast_strip():
 	"""Photos with name and role: the larger the text, the fewer people side by side."""
-	count, font, height = (6, 25, 136) if TEXT_SCALE < 1.1 else (5, 26, 139) if TEXT_SCALE < 1.25 else (4, 31, 126)
+	if TEXT_SCALE < 1.1:
+		count, font, height = 6, 25, 136
+	elif TEXT_SCALE < 1.25:
+		count, font, height = 5, 26, 139
+	else:
+		count, font, height = 4, 31, 126
 	step = 1400 // count
 	return "\n\t".join(
 		pixmap(f"castpic{i}", 460 + i * step, 848, 90, 135) + "\n\t" + label(f"castname{i}", 556 + i * step, 846, step - 102, height, font)  # from the top: a long role is cut off, never the name
@@ -331,7 +342,7 @@ def cast_strip():
 CAST_STRIP = "<!-- cast strip -->"  # filled in by get_skin(), it depends on the font size
 
 _MOVIE = screen(
-	pixmap("titlelogo", 281, 16, 1259, 70, 1),  # instead of the title text, see TmdbScreenMovie.show_title()
+	pixmap("titlelogo", 281, 16, 1259, 70, 1),  # instead of the title text, see TmdbScreenMovie.set_status()
 	pixmap("cover", 60, 120, 360, 540),
 	f'<ePixmap position="55,680" size="130,130" pixmap="{PIC}star.png" scale="1" alphatest="blend"/>',
 	label("rating", 55, 727, 130, 40, 32, C_BLACK, f'halign="center" zPosition="2" {NOWRAP}'),
@@ -463,7 +474,10 @@ def get_skin(name):
 		xml = RAW_SKINS[name].replace(CAST_STRIP, cast_strip())
 		for color in BUTTON_X:
 			xml = xml.replace(f"<!-- key {color} -->", button(color, pictures.get(color)))
-		_CACHE[key] = scale_skin(xml)
+		xml = scale_skin(xml)
+		if Image and "<ePixmap" in xml and f'pixmap="{UI_CACHE}overlay' not in xml:  # pictures are missing: the next screen tries again
+			return xml
+		_CACHE[key] = xml
 	return _CACHE[key]
 
 

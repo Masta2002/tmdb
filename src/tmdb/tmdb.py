@@ -15,10 +15,11 @@ from glob import glob
 from importlib.util import find_spec
 from inspect import signature
 import json
-from os import fdopen, makedirs, remove, replace
+from os import fdopen, makedirs, remove, replace, scandir, utime
 from os.path import basename, dirname, exists, getmtime, isdir, isfile, join
 from re import sub
 from tempfile import mkstemp
+from threading import Lock
 from time import gmtime, localtime, strftime, time
 import shutil
 import subprocess
@@ -42,7 +43,7 @@ from Tools.Directories import resolveFilename, SCOPE_CONFIG, SCOPE_PLUGINS
 
 from enigma import eEPGCache, eServiceReference, eListboxPythonMultiContent, ePicLoad, eSize, eTimer, gFont, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER
 
-from requests import get, Session
+from requests import Session
 import tmdbsimple as tmdb
 from twisted.internet import reactor
 
@@ -83,6 +84,8 @@ PERSON = "person"
 PIC_BATCH_MS = 60  # decoded pictures are shown together after this time (one redraw)
 CAST_SLOTS = 6  # the skin shows fewer with a larger font
 THUMB_SLOTS = 9
+MAX_PAGE = 500  # TMDB announces more pages than it delivers
+REVIEW_PAGES = 5
 
 # list modes
 DEFAULT = 0
@@ -146,6 +149,7 @@ T_BROADCASTS = _("Broadcast dates")
 T_FAVOURITE = _("Add to / remove from favourites")
 T_SORT = _("Sort and filter")
 T_BACKDROP_SAVED = _("Backdrop saved!")
+T_COVER_SAVED = _("Cover saved!")
 
 # fixed values of the TMDB API (status of a movie / series): shown translated, unknown ones as they come
 STATUS_TEXT = {
@@ -388,23 +392,71 @@ def run_async(func, callback, *args, **kwargs):
 	reactor.callInThread(worker)
 
 
+class PictureCache:
+	"""Limits the loaded pictures in TEMP_DIR: /tmp is in the RAM"""
+	MAX_BYTES = 32 * 1024 * 1024
+
+	def __init__(self):
+		self.kept = []  # names of the pictures that open screens can still save
+		self.lock = Lock()
+
+	def keep(self, names):
+		self.kept += names
+
+	def release(self, names):
+		for name in names:
+			self.kept.remove(name)
+
+	@staticmethod
+	def used(file_name):
+		"""The picture is shown again: it is one of the last to go."""
+		try:
+			utime(file_name)
+		except OSError as err:
+			print(f"[TMDB] {file_name}: {err}")
+
+	def trim(self):
+		"""Delete the pictures that were not used for the longest time. Runs in the download threads."""
+		try:
+			with self.lock:
+				with scandir(TEMP_DIR) as entries:
+					pictures = [(x.stat().st_mtime, x.stat().st_size, x.path) for x in entries if x.name.endswith((".jpg", ".png"))]
+				total = sum(x[1] for x in pictures)
+				for age, size, path in sorted(pictures):
+					if total <= self.MAX_BYTES:
+						break
+					if basename(path) not in self.kept:
+						remove(path)
+						total -= size
+		except OSError as err:  # the plugin was closed meanwhile
+			print(f"[TMDB] picture cache: {err}")
+
+
+PICTURE_CACHE = PictureCache()
+
+
 def download_file(urls, file_name):
 	"""Download the first working url of urls (str or list) to file_name."""
 	last_error = None
 	for url in [urls] if isinstance(urls, str) else urls:
 		try:
-			response = get(url.replace(' ', '%20'), timeout=(3.05, 10), verify=config.plugins.tmdb.cert.value)
+			response = SESSION.get(url.replace(' ', '%20'), timeout=(3.05, 10), verify=config.plugins.tmdb.cert.value)
 			response.raise_for_status()
 		except Exception as err:  # try the next url
 			last_error = err
 			continue
 		# own temp file per download: two screens may load the same picture at the same time
 		handle, part = mkstemp(dir=dirname(file_name) or ".", suffix=".part")
-		with fdopen(handle, "wb") as out:
-			out.write(response.content)
-		replace(part, file_name)
+		try:
+			with fdopen(handle, "wb") as out:
+				out.write(response.content)
+			replace(part, file_name)
+		except OSError:  # /tmp is full: do not leave the half file there
+			remove(part)
+			raise
+		PICTURE_CACHE.trim()
 		return file_name
-	raise last_error or IOError("no url")
+	raise last_error or OSError("no url")
 
 
 def epg_text(title):
@@ -775,6 +827,7 @@ class TmdbBase(Screen, HelpableScreen):
 		HelpableScreen.__init__(self)
 		self.alive = True
 		self.picloads = {}
+		self.hidden_pics = set()  # hidden while the decoder can still be at work
 		for name in ("cover", "backdrop") + tuple(pics):
 			self[name] = Pixmap()
 		for name in ("searchinfo", "hint"):
@@ -795,8 +848,10 @@ class TmdbBase(Screen, HelpableScreen):
 		self.resolving = False
 		self.onLayoutFinish.append(self.read_key_places)
 		self.onClose.append(self.mark_closed)
-		if not isdir(TEMP_DIR):
+		try:
 			makedirs(TEMP_DIR, exist_ok=True)
+		except OSError as err:  # /tmp is full: no pictures, the texts are still shown
+			print(f"[TMDB] {TEMP_DIR}: {err}")
 		apply_settings()
 
 	# ---------------------------------------------------------------- keys
@@ -928,8 +983,10 @@ class TmdbBase(Screen, HelpableScreen):
 		if not path or not exists(path):
 			path = fallback
 		if not path or not exists(path):
+			self.hidden_pics.add(widget)
 			self.queue_pic(widget, None)
 			return
+		self.hidden_pics.discard(widget)
 		loader = self.picloads.get(widget)
 		if loader is None:
 			loader = ePicLoad()
@@ -944,7 +1001,7 @@ class TmdbBase(Screen, HelpableScreen):
 		if not loader or not getattr(self, "alive", False) or not self.has_widget(widget):
 			return
 		ptr = loader.getData()
-		if ptr is not None:
+		if ptr is not None and widget not in self.hidden_pics:
 			self.queue_pic(widget, ptr)
 
 	def queue_pic(self, widget, ptr):
@@ -977,6 +1034,7 @@ class TmdbBase(Screen, HelpableScreen):
 			self.show_pic(widget, None, fallback)
 			return
 		if exists(file_name):
+			PICTURE_CACHE.used(file_name)
 			self.show_pic(widget, file_name, fallback)
 			return
 
@@ -1423,7 +1481,7 @@ class TmdbScreen(TmdbBase):
 		self.shown_page = self.page
 		data = data or {}
 		results = data.get(td.K_RESULTS) or []
-		self.total_pages = max(1, data.get("total_pages") or 1)
+		self.total_pages = max(1, min(data.get("total_pages") or 1, MAX_PAGE))
 		if self.mode == DEFAULT and not self.results:
 			results = td.sort_results(results, self.text, self.year)
 		media = self.list_media()
@@ -1487,7 +1545,7 @@ class TmdbScreen(TmdbBase):
 			return self.current() is row
 		fallback = NO_COVER_P if row["media"] == PERSON else NO_COVER
 		self.fetch_pic("cover", self.image_url(row["cover"]), f"{TEMP_DIR}{row['media']}-{row['id']}.jpg", fallback, still_selected)
-		if config.plugins.tmdb.backdrop.value and row["backdrop"]:
+		if config.plugins.tmdb.backdrop.value:  # a title without a backdrop hides the one of the title before
 			self.fetch_pic("backdrop", td.image_url(row["backdrop"], "w780"), f"{TEMP_DIR}{row['media']}-{row['id']}-backdrop780.jpg", check=still_selected)
 		if not row["overview"] and row["media"] != PERSON and lang() != "en":
 			self.run_bg(english_info, lambda data, err: self.got_english(row, data), row["media"], row["id"])
@@ -1663,7 +1721,7 @@ class SaveFiles:
 	def save_text(self, text):
 		if exists(self.save_filename) and text:
 			try:
-				with open(self.target(".txt"), "w") as handle:
+				with open(self.target(".txt"), "w", encoding="utf-8") as handle:
 					handle.write(text)
 				self.session.open(MessageBox, _("Movie description saved!"), type=MessageBox.TYPE_INFO, timeout=3)
 			except OSError as err:
@@ -1766,6 +1824,9 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 		self.cover_name = cover_name
 		self.backdrop = backdrop if backdrop and not str(backdrop).startswith("http") else None
 		self.item_id = str(fid)
+		pictures = [f"{self.media}-{self.item_id}.jpg", basename(self.backdrop_name())]  # they are saved from the cache
+		PICTURE_CACHE.keep(pictures)
+		self.onClose.append(lambda: PICTURE_CACHE.release(pictures))
 		self.details = {}
 		self.save_filename = save_filename
 		self.text = ""
@@ -2042,13 +2103,13 @@ class TmdbScreenMovie(TmdbBase, SaveFiles):
 	# ---------------------------------------------------------------- files
 	def save_cover(self):
 		if self.cover_name.startswith(TEMP_DIR):
-			self.save_image(self.cover_name, ".jpg", config.plugins.tmdb.coverQuality.value, _("Cover saved!"))
+			self.save_image(self.cover_name, ".jpg", config.plugins.tmdb.coverQuality.value, T_COVER_SAVED)
 
 	def save_backdrop(self):
 		self.save_image(self.backdrop_name(), BACKDROP_SUFFIX, config.plugins.tmdb.backdropQuality.value, T_BACKDROP_SAVED)
 
 	def save_backdrop_cover(self):
-		self.save_image(self.backdrop_name(), ".jpg", config.plugins.tmdb.backdropQuality.value, _("Cover saved!"))
+		self.save_image(self.backdrop_name(), ".jpg", config.plugins.tmdb.backdropQuality.value, T_COVER_SAVED)
 
 	def save_all(self):
 		self.create_txt()
@@ -2388,7 +2449,7 @@ class TmdbScreenSeason(TmdbBase, SaveFiles):
 		self.english = {}  # season number (None: the seasons themselves) -> {number: overview}
 		self.set_actions({
 			"ok": (self.ok, T_EXPAND_SEASON),
-			"green": (self.ok, T_EXPAND_SEASON),
+			"green": (self.toggle_season, T_EXPAND_SEASON),
 			"blue": (self.save_menu, _("Save")) if save_filename else (self.open_setup, T_SETUP),
 		})
 		self["data"] = ScrollLabel("")
@@ -2468,8 +2529,8 @@ class TmdbScreenSeason(TmdbBase, SaveFiles):
 		entry["expanded"] = True
 		self.refresh()
 
-	def refresh(self):
-		current = self.current()  # stays selected: a season above it can have been expanded meanwhile
+	def refresh(self, selected=None):
+		current = selected or self.current()  # stays selected: a season above it can have been expanded meanwhile
 		self.flat = []
 		for season in self.seasons:
 			self.flat.append(season)
@@ -2490,10 +2551,7 @@ class TmdbScreenSeason(TmdbBase, SaveFiles):
 		self["info"].setText(entry["head"])
 		self.add_english(entry)
 		self.show_entry_text(entry)
-		if entry["index"] is None:
-			self["key_green"].setText("")
-		else:
-			self["key_green"].setText(T_COLLAPSE if entry["expanded"] else T_EXPAND)
+		self["key_green"].setText(T_COLLAPSE if entry["index"] is None or entry["expanded"] else T_EXPAND)
 		self.later(lambda: self.fetch_pic("cover", entry["cover"], self.picture_file(entry), NO_COVER, lambda: self.current() is entry))
 
 	def picture_file(self, entry):
@@ -2530,7 +2588,7 @@ class TmdbScreenSeason(TmdbBase, SaveFiles):
 			self.save_image(self.picture_file(entry), BACKDROP_SUFFIX, config.plugins.tmdb.backdropQuality.value, T_BACKDROP_SAVED)
 		else:  # episodes have a landscape picture, seasons a poster
 			quality = config.plugins.tmdb.backdropQuality if entry["index"] is None else config.plugins.tmdb.coverQuality
-			self.save_image(self.picture_file(entry), ".jpg", quality.value, _("Cover saved!"))
+			self.save_image(self.picture_file(entry), ".jpg", quality.value, T_COVER_SAVED)
 
 	def add_english(self, entry):
 		"""English text for a missing one: one request for all seasons, one per season for its episodes."""
@@ -2561,13 +2619,20 @@ class TmdbScreenSeason(TmdbBase, SaveFiles):
 
 	def ok(self):
 		entry = self.current()
-		if not entry or entry["index"] is None:
+		if entry and entry["index"] is not None:  # OK on an episode does nothing
+			self.toggle_season()
+
+	def toggle_season(self):
+		entry = self.current()
+		if not entry:
 			return
+		if entry["index"] is None:  # episode: its season
+			entry = next(x for x in self.seasons if x["expanded"] and any(y is entry for y in x["children"]))
 		if entry["children"] is None:
 			self.load_episodes(entry)
 		else:
 			entry["expanded"] = not entry["expanded"]
-			self.refresh()
+			self.refresh(entry)
 
 
 # ============================================================================
@@ -2598,10 +2663,15 @@ class TmdbScreenReviews(TmdbBase):
 		self.run_bg(self.fetch, self.got_data, lang())
 
 	def fetch(self, language):
-		data = media_api(self.media, self.item_id).reviews(language=language)
+		api = media_api(self.media, self.item_id)
+		data = api.reviews(language=language)
 		if not data.get(td.K_RESULTS) and language != "en":
-			data = media_api(self.media, self.item_id).reviews(language="en")
-		return data
+			language = "en"
+			data = api.reviews(language=language)
+		reviews = list(data.get(td.K_RESULTS) or [])
+		for page in range(2, min(data.get("total_pages") or 1, REVIEW_PAGES) + 1):
+			reviews += api.reviews(language=language, page=page).get(td.K_RESULTS) or []
+		return {**data, td.K_RESULTS: reviews}
 
 	def got_data(self, data, error):
 		if error or data is None:
@@ -2610,7 +2680,9 @@ class TmdbScreenReviews(TmdbBase):
 			return
 		self.reviews = [td.parse_review(r) for r in data.get(td.K_RESULTS, [])]
 		self.reviews.sort(key=lambda r: r["date"][-4:] + r["date"][3:5] + r["date"][:2], reverse=True)
-		self.set_status(f"{self.mname} - {T_REVIEWS} ({len(self.reviews)})")
+		count = len(self.reviews)
+		total = data.get("total_results") or 0
+		self.set_status(f"{self.mname} - {T_REVIEWS} ({count}/{total})" if total > count else f"{self.mname} - {T_REVIEWS} ({count})")
 		if not self.reviews:
 			self.show_empty()
 			return
@@ -2836,7 +2908,7 @@ class TmdbScreenGallery(TmdbBase, SaveFiles):
 				self.download_image(image["path"], BACKDROP_SUFFIX, settings.backdropQuality.value, T_BACKDROP_SAVED)
 			else:  # the picture keeps its shape
 				quality = settings.backdropQuality if self.kind == "backdrops" else settings.coverQuality
-				self.download_image(image["path"], ".jpg", quality.value, _("Cover saved!"))
+				self.download_image(image["path"], ".jpg", quality.value, T_COVER_SAVED)
 		if options:
 			self.session.openWithCallback(chosen, ChoiceBox, title=basename(self.save_filename.rstrip("/")), list=options)
 
