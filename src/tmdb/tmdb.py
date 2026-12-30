@@ -743,6 +743,24 @@ class TmdbList(MenuList):
 			self.moveToIndex(max(0, min(index, len(entries) - 1)))
 
 
+class KeyLabel(Label):
+	"""Text of a colour key. Its bar or picture is only there while the key has a text."""
+	def __init__(self, mark, changed):
+		self.mark = mark
+		self.changed = changed  # called when the key appears or disappears
+		Label.__init__(self)
+
+	def setText(self, text):  # noqa: N802 - enigma2 API
+		changed = bool(text) != bool(self.getText())
+		Label.setText(self, text)
+		if text:
+			self.mark.show()
+		else:
+			self.mark.hide()
+		if changed:
+			self.changed()
+
+
 class TmdbBase(Screen, HelpableScreen):
 	"""Common widgets, keys, thread-safe callbacks and picture loading."""
 	media = MOVIE
@@ -759,8 +777,12 @@ class TmdbBase(Screen, HelpableScreen):
 		self.picloads = {}
 		for name in ("cover", "backdrop") + tuple(pics):
 			self[name] = Pixmap()
-		for name in ("searchinfo", "hint", "key_red", "key_green", "key_yellow", "key_blue"):
+		for name in ("searchinfo", "hint"):
 			self[name] = Label("")
+		self.key_places = {}
+		for color in ("red", "green", "yellow", "blue"):
+			self[f"mark_{color}"] = Pixmap()
+			self[f"key_{color}"] = KeyLabel(self[f"mark_{color}"], self.place_keys)
 		self["key_red"].setText(T_EXIT)
 		self["key_menu"] = StaticText(_("MENU"))
 		self.delay_timer = eTimer()
@@ -771,12 +793,32 @@ class TmdbBase(Screen, HelpableScreen):
 		self.pic_timer = eTimer()
 		self.pic_timer.callback.append(self.flush_pics)
 		self.resolving = False
+		self.onLayoutFinish.append(self.read_key_places)
 		self.onClose.append(self.mark_closed)
 		if not isdir(TEMP_DIR):
 			makedirs(TEMP_DIR, exist_ok=True)
 		apply_settings()
 
 	# ---------------------------------------------------------------- keys
+	def read_key_places(self):
+		if hasattr(self, "parsedSkin"):  # built-in screen; in a screen of the active skin the keys stay where the skinner put them
+			for color in ("red", "green", "yellow", "blue"):
+				mark, text = self[f"mark_{color}"], self[f"key_{color}"]
+				if mark.instance and text.instance:
+					left, text_left = mark.getPosition()[0], text.getPosition()[0]
+					self.key_places[color] = {"left": left, "right": text_left + text.instance.size().width(), "indent": text_left - left}
+		self.place_keys()
+
+	def place_keys(self):
+		"""The keys in use stand side by side from the left, a key without a text leaves no gap."""
+		used = [x for x in self.key_places if self[f"key_{x}"].getText()]
+		for color, place in zip(used, self.key_places.values()):
+			mark, text = self[f"mark_{color}"], self[f"key_{color}"]
+			text_left = place["left"] + self.key_places[color]["indent"]  # the picture of a skin can be wider than the bar
+			mark.move(place["left"], mark.getPosition()[1])
+			text.move(text_left, text.getPosition()[1])
+			text.resize(place["right"] - text_left, text.instance.size().height())
+
 	def set_actions(self, extra):
 		actions = {
 			"cancel": (self.exit, T_EXIT),
@@ -829,6 +871,9 @@ class TmdbBase(Screen, HelpableScreen):
 
 	def open_setup(self):
 		self.session.open(TmdbConfigScreen)
+
+	def open_about(self):
+		open_about(self.session)
 
 	def info_box(self, text, timeout=3):
 		self.session.open(MessageBox, text, MessageBox.TYPE_INFO, timeout=timeout)
@@ -1000,10 +1045,17 @@ class TmdbBase(Screen, HelpableScreen):
 		self.open_player(url, title)
 
 
+def open_about(session):
+	from .about import TmdbScreenAbout  # loaded only when it is opened
+	session.open(TmdbScreenAbout)
+
+
 class TmdbConfigScreen(Setup):
 	def __init__(self, session):
 		Setup.__init__(self, session, "TMDB", plugin="Extensions/tmdb", PluginLanguageDomain="tmdb")
 		self.setTitle(f"TMDB - The Movie Database v{__version__}")
+		self["key_yellow"] = StaticText(_("About"))
+		self["aboutActions"] = HelpableActionMap(self, ["ColorActions"], {"yellow": (lambda: open_about(self.session), _("About TMDB"))}, prio=-1)
 		self.onClose.append(apply_settings)
 
 
@@ -1106,7 +1158,7 @@ class TmdbScreen(TmdbBase):
 
 	def more_lists(self):
 		options = [(_("Favourites"), FAVOURITES), (_("Popular people"), POPULAR_PEOPLE), (_("Discover movies"), "discover_movies"),
-			(_("Discover series"), "discover_series"), (_("Series from my bouquet"), "bouquet_series")]
+			(_("Discover series"), "discover_series"), (_("Series from my bouquet"), "bouquet_series"), (_("About TMDB"), "open_about")]
 		self.session.openWithCallback(self.menu_callback, ChoiceBox, title=_("More lists"), list=options)
 
 	def title_menu(self):

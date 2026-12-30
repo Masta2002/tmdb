@@ -12,16 +12,27 @@
 # "Hybrid": a <screen name="..."> with one of the class names below in the
 # active skin (TmdbScreen, TmdbScreenMovie, TmdbScreenCast, TmdbScreenPerson,
 # TmdbScreenSeason, TmdbScreenReviews, TmdbScreenTrailers, TmdbScreenGallery,
-# TmdbScreenBroadcasts) replaces the built-in one; every widget is optional there.
+# TmdbScreenBroadcasts, TmdbScreenAbout) replaces the built-in one; every widget is optional there.
+#
+# Pictures for the colour keys only: key_red.png, key_green.png, key_yellow.png
+# and key_blue.png in the folder "tmdb" of the active skin, for example
+# /etc/enigma2/MetrixHD/tmdb/key_red.png. Without them: coloured bars.
 #######################################################################
 from os import makedirs
-from os.path import exists, isdir
+from os.path import dirname, exists, isdir, join
 from re import search, sub
+from xml.sax.saxutils import escape
 
 try:
 	from enigma import getDesktop
 except ImportError:  # unit tests
 	getDesktop = None
+
+try:
+	from Components.config import config
+	from Tools.Directories import SCOPE_CONFIG, SCOPE_SKIN, resolveFilename
+except ImportError:  # unit tests
+	config = None
 
 try:
 	from PIL import Image, ImageDraw
@@ -117,6 +128,14 @@ def make_overlay(width, height):
 	return _save(small.resize((width, height), Image.BILINEAR), name)
 
 
+def make_bar(kind, width, height):
+	"""Coloured bar of a colour key, kind: "bar_red" ... A picture and no eLabel, so that it can be hidden with its text."""
+	if Image is None:
+		return None
+	color = BUTTON_COLORS[kind[4:]]
+	return _save(Image.new("RGB", (width, height), f"#{color[3:]}"), f"{kind}_{width}x{height}.png")
+
+
 def make_play(size):
 	if Image is None:
 		return None
@@ -159,6 +178,8 @@ def _panel_tag(match):
 	kind = attrs.get("kind", "panel")
 	z = attrs.get("z", "-3")
 	makers = {"overlay": lambda: make_overlay(w, h), "play": lambda: make_play(w), "logo": lambda: make_logo(w, h)}
+	if kind[4:] in BUTTON_COLORS:
+		makers[kind] = lambda: make_bar(kind, w, h)
 	path = makers.get(kind, lambda: make_panel(kind, w, h))()
 	name = f' name="{attrs["name"]}"' if "name" in attrs else ""
 	if path:
@@ -166,7 +187,7 @@ def _panel_tag(match):
 		return f'<{tag}{name} pixmap="{path}" position="{x},{y}" size="{w},{h}" zPosition="{z}" alphatest="blend"/>'
 	if kind in ("play", "logo"):
 		return ""
-	color = C_BASE if kind != "bar" else C_BLACK
+	color = BUTTON_COLORS.get(kind[4:]) or (C_BASE if kind != "bar" else C_BLACK)
 	return f'<eLabel position="{x},{y}" size="{w},{h}" backgroundColor="{color}" zPosition="{z}"/>'
 
 
@@ -236,13 +257,40 @@ BUTTON_COLORS = {"red": "#00e53935", "green": "#0043a047", "yellow": "#00fdd835"
 BUTTON_X = {"red": 60, "green": 400, "yellow": 740, "blue": 1080}
 
 
+def button_pictures():
+	"""{"red": path, ...}: the pictures the active skin has for this plugin, first those in /etc/enigma2."""
+	found = {}
+	if config and Image:
+		folder = join(dirname(config.skin.primary_skin.value), "tmdb")
+		for key in BUTTON_X:
+			for scope in (SCOPE_CONFIG, SCOPE_SKIN):
+				path = resolveFilename(scope, join(folder, f"key_{key}.png"))
+				if path and exists(path):
+					found[key] = path
+					break
+	return found
+
+
+def button(key, picture=None):
+	"""Colour key: a coloured bar or the picture of the skin, and its text."""
+	x = BUTTON_X[key]
+	width = 8
+	mark = panel(x, 1022, 8, 38, f"bar_{key}", f"mark_{key}", 0)
+	if picture:
+		try:
+			with Image.open(picture) as img:
+				ratio = img.width / img.height
+			width, height = (max(1, round(46 * ratio)), 46) if ratio <= 1.5 else (69, max(1, round(69 / ratio)))
+			mark = f'<widget name="mark_{key}" position="{x},{1041 - height // 2}" size="{width},{height}" pixmap="{escape(picture, {chr(34): "&quot;"})}" scale="1" alphatest="blend"/>'
+		except (OSError, ValueError) as err:
+			print(f"[TMDB] {picture}: {err}")
+	# blue is short ("Lists", "More"): room for the key hint, which is longer in other languages
+	text = label(f"key_{key}", x + width + 12, 1018, (218 if key == "blue" else 318) - width, 46, 30, C_TEXT, f'valign="center" {NOWRAP}')
+	return f"{mark}\n\t{text}"
+
+
 def buttons(keys=("red", "green", "yellow", "blue")):
-	out = []
-	for key in keys:
-		x = BUTTON_X[key]
-		out.append(f'<eLabel position="{x},1022" size="8,38" backgroundColor="{BUTTON_COLORS[key]}"/>')
-		# blue is short ("Lists", "More"): room for the key hint, which is longer in other languages
-		out.append(label(f"key_{key}", x + 20, 1018, 210 if key == "blue" else 310, 46, 30, C_TEXT, f'valign="center" {NOWRAP}'))
+	out = [f"<!-- key {key} -->" for key in keys]  # filled in by get_skin(), it depends on the active skin
 	out.append(label("hint", 1320, 1018, 540, 46, 25, C_DIM, f'halign="right" valign="center" {NOWRAP}'))
 	return "\n\t".join(out)
 
@@ -320,7 +368,6 @@ _PERSON = screen(
 	panel(1420, 115, 460, 870, "card"),
 	pixmap("cover", 1450, 135, 400, 600),
 	label("data", 1440, 750, 420, 230, 26, C_DIM),
-	keys=("red", "yellow"),
 )
 
 _SEASON = screen(
@@ -329,7 +376,6 @@ _SEASON = screen(
 	panel(40, 690, 1840, 295),
 	label("info", 60, 700, 1800, 40, 27, C_ACCENT, NOWRAP),
 	label("data", 60, 745, 1800, 232, 27),
-	keys=("red", "green", "blue"),
 )
 
 _REVIEWS = screen(
@@ -382,6 +428,17 @@ _BROADCASTS = screen(
 	keys=("red", "green", "yellow"),
 )
 
+_ABOUT = screen(
+	panel(40, 115, 1840, 870),
+	label("description", 70, 135, 1780, 90, 32, C_ACCENT, 'valign="center"'),
+	'<eLabel position="70,235" size="1780,1" backgroundColor="#00505860"/>',
+	label("names", 70, 260, 430, 560, 29, C_DIM),
+	label("values", 510, 260, 1340, 560, 29),
+	'<eLabel position="70,840" size="1780,1" backgroundColor="#00505860"/>',
+	label("notice", 70, 855, 1780, 115, 27, C_DIM, 'valign="center"'),
+	keys=("red",),
+)
+
 RAW_SKINS = {
 	"TmdbScreen": _SEARCH,
 	"TmdbScreenMovie": _MOVIE,
@@ -392,6 +449,7 @@ RAW_SKINS = {
 	"TmdbScreenTrailers": _TRAILERS,
 	"TmdbScreenGallery": _GALLERY,
 	"TmdbScreenBroadcasts": _BROADCASTS,
+	"TmdbScreenAbout": _ABOUT,
 }
 
 _CACHE = {}
@@ -399,9 +457,13 @@ _CACHE = {}
 
 def get_skin(name):
 	"""Skin XML scaled to the current OSD size, built (and its PNGs generated) once per OSD and font size."""
-	key = (name, update_scale(), TEXT_SCALE, BACKDROP_DIM)
+	pictures = button_pictures()
+	key = (name, update_scale(), TEXT_SCALE, BACKDROP_DIM, tuple(pictures.items()))
 	if key not in _CACHE:
-		_CACHE[key] = scale_skin(RAW_SKINS[name].replace(CAST_STRIP, cast_strip()))
+		xml = RAW_SKINS[name].replace(CAST_STRIP, cast_strip())
+		for color in BUTTON_X:
+			xml = xml.replace(f"<!-- key {color} -->", button(color, pictures.get(color)))
+		_CACHE[key] = scale_skin(xml)
 	return _CACHE[key]
 
 
