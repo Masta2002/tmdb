@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 18:03+0100\n"
 "PO-Revision-Date: 2026-05-19 16:22+0100\n"
 "Last-Translator: endriu4321 <www.sat-4-all.com>\n"
 "Language-Team: endriu\n"
@@ -33,6 +33,12 @@ msgid "< >: image   CH+/-: 9 images"
 msgstr ""
 
 msgid "A cover saved for a folder is also saved as folder.jpg. enigma2 shows it for all files of the folder without an own cover"
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "About TMDB"
 msgstr ""
 
 msgid "Above 360p the trailer is downloaded before it starts. This needs yt-dlp, ffmpeg and free space; without them the 360p stream is played"
@@ -173,6 +179,9 @@ msgstr "Rozwiń"
 msgid "Collection"
 msgstr ""
 
+msgid "Contributors"
+msgstr ""
+
 msgid "Could not be deleted:"
 msgstr ""
 
@@ -213,6 +222,9 @@ msgid "Dark"
 msgstr ""
 
 msgid "Darkness of the backdrop"
+msgstr ""
+
+msgid "Data and pictures"
 msgstr ""
 
 msgid "Default order"
@@ -311,6 +323,9 @@ msgstr ""
 msgid "INFO: reviews   3: images   5: more"
 msgstr ""
 
+msgid "Ignored words"
+msgstr ""
+
 msgid "Images"
 msgstr ""
 
@@ -354,6 +369,9 @@ msgid "Larger"
 msgstr ""
 
 msgid "Last episode"
+msgstr ""
+
+msgid "License"
 msgstr ""
 
 msgid "List end, FF/REW: page   MENU: setup"
@@ -716,6 +734,9 @@ msgstr ""
 msgid "Show title logo"
 msgstr ""
 
+msgid "Shows information about movies and series from The Movie Database (TMDB)."
+msgstr ""
+
 msgid "Shows only (news, reality, talk)"
 msgstr ""
 
@@ -731,10 +752,16 @@ msgstr ""
 msgid "Sort and filter"
 msgstr ""
 
+msgid "Source code"
+msgstr ""
+
 msgid "Spoken languages"
 msgstr ""
 
 msgid "Stop the running movie first."
+msgstr ""
+
+msgid "Streaming providers"
 msgstr ""
 
 msgid "Streaming:"
@@ -792,6 +819,9 @@ msgstr ""
 msgid "There are no saved files."
 msgstr ""
 
+msgid "This product uses the TMDB API but is not endorsed or certified by TMDB."
+msgstr ""
+
 msgid "Timer"
 msgstr ""
 
@@ -819,11 +849,17 @@ msgstr ""
 msgid "Trailers"
 msgstr ""
 
+msgid "Translations"
+msgstr ""
+
 msgid "Trending today"
 msgstr ""
 
 msgid "Upcoming movies"
 msgstr "Nadchodzące filmy"
+
+msgid "Version"
+msgstr ""
 
 msgid "Very dark"
 msgstr ""
@@ -832,6 +868,9 @@ msgid "Very large"
 msgstr ""
 
 msgid "Vignette"
+msgstr ""
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
 msgstr ""
 
 msgid "Works"

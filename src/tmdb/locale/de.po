@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 18:03+0100\n"
 "PO-Revision-Date: 2023-07-29 21:48+0200\n"
 "Last-Translator: schomi <schomi@vuplus-support.org>\n"
 "Language-Team: schomi <schomi@vuplus-support.org>\n"
@@ -34,6 +34,12 @@ msgstr "< >: Bild   CH+/-: 9 Bilder"
 
 msgid "A cover saved for a folder is also saved as folder.jpg. enigma2 shows it for all files of the folder without an own cover"
 msgstr "Ein für einen Ordner gespeichertes Cover wird zusätzlich als folder.jpg gespeichert. Enigma2 zeigt es bei allen Dateien des Ordners ohne eigenes Cover"
+
+msgid "About"
+msgstr "Über"
+
+msgid "About TMDB"
+msgstr "Über TMDB"
 
 msgid "Above 360p the trailer is downloaded before it starts. This needs yt-dlp, ffmpeg and free space; without them the 360p stream is played"
 msgstr "Über 360p wird der Trailer vor dem Start heruntergeladen. Dafür sind yt-dlp, ffmpeg und freier Speicher nötig, sonst wird der 360p-Stream abgespielt"
@@ -173,6 +179,9 @@ msgstr "Zuklappen"
 msgid "Collection"
 msgstr "Filmreihe"
 
+msgid "Contributors"
+msgstr "Mitwirkende"
+
 msgid "Could not be deleted:"
 msgstr "Konnte nicht gelöscht werden:"
 
@@ -214,6 +223,9 @@ msgstr "Dunkel"
 
 msgid "Darkness of the backdrop"
 msgstr "Abdunklung des Hintergrundbildes"
+
+msgid "Data and pictures"
+msgstr "Daten und Bilder"
 
 msgid "Default order"
 msgstr "Standardreihenfolge"
@@ -311,6 +323,9 @@ msgstr "Wie dunkel das Hintergrundbild hinter den Texten ist"
 msgid "INFO: reviews   3: images   5: more"
 msgstr "INFO: Rezensionen   3: Bilder   5: mehr"
 
+msgid "Ignored words"
+msgstr "Ignorierte Wörter"
+
 msgid "Images"
 msgstr "Bilder"
 
@@ -355,6 +370,9 @@ msgstr "Größer"
 
 msgid "Last episode"
 msgstr "Letzte Folge"
+
+msgid "License"
+msgstr "Lizenz"
 
 msgid "List end, FF/REW: page   MENU: setup"
 msgstr "Listenende, FF/REW: Seite   MENU: Setup"
@@ -717,6 +735,9 @@ msgstr "Fotos der Hauptdarsteller in den Details anzeigen"
 msgid "Show title logo"
 msgstr "Titel-Logo anzeigen"
 
+msgid "Shows information about movies and series from The Movie Database (TMDB)."
+msgstr "Zeigt Informationen zu Filmen und Serien aus The Movie Database (TMDB)."
+
 msgid "Shows only (news, reality, talk)"
 msgstr "Nur Shows (Nachrichten, Reality, Talk)"
 
@@ -732,11 +753,17 @@ msgstr "Größe der Texte und Listen in den Fenstern des Plugins"
 msgid "Sort and filter"
 msgstr "Sortieren und filtern"
 
+msgid "Source code"
+msgstr "Quellcode"
+
 msgid "Spoken languages"
 msgstr "Gesprochene Sprachen"
 
 msgid "Stop the running movie first."
 msgstr "Bitte zuerst den laufenden Film beenden."
+
+msgid "Streaming providers"
+msgstr "Streaming-Anbieter"
 
 msgid "Streaming:"
 msgstr "Streaming:"
@@ -796,6 +823,9 @@ msgstr "Das Bild konnte nicht gespeichert werden."
 msgid "There are no saved files."
 msgstr "Es gibt keine gespeicherten Dateien."
 
+msgid "This product uses the TMDB API but is not endorsed or certified by TMDB."
+msgstr "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert."
+
 msgid "Timer"
 msgstr "Timer"
 
@@ -823,11 +853,17 @@ msgstr "Der Trailer konnte nicht abgespielt werden."
 msgid "Trailers"
 msgstr "Trailer"
 
+msgid "Translations"
+msgstr "Übersetzungen"
+
 msgid "Trending today"
 msgstr "Heute im Trend"
 
 msgid "Upcoming movies"
 msgstr "Demnächst im Kino"
+
+msgid "Version"
+msgstr "Version"
 
 msgid "Very dark"
 msgstr "Sehr dunkel"
@@ -837,6 +873,9 @@ msgstr "Sehr groß"
 
 msgid "Vignette"
 msgstr "Vignette"
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
+msgstr "Wörter und Wortgruppen, die vor der Suche aus dem Titel entfernt werden, mit Komma getrennt. Beispiel: Spielfilm, TV-Serie"
 
 msgid "Works"
 msgstr "Werke"

@@ -25,6 +25,7 @@ Shows information about movies and series from The Movie Database (TMDB).
 - **Recordings:** saves the cover, backdrop and description next to the recording, also as EIT file and for single episodes; any picture of the gallery and the logo can be saved, saved files can be deleted again
 - **Subtitles:** opens the search of SubsSupport with title and year, if it is installed
 - **Font size:** three sizes for the texts
+- **Colour keys:** a skin can bring its own pictures: `key_red.png`, `key_green.png`, `key_yellow.png` and `key_blue.png` in the folder `tmdb` of the skin, for example `/etc/enigma2/MetrixHD/tmdb/key_red.png`
 
 Package: `enigma2-plugin-extensions-tmdb`
 

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 18:03+0100\n"
 "PO-Revision-Date: 2026-12-23 19:20+0200\n"
 "Last-Translator: orlandox\n"
 "Language-Team: orlandox\n"
@@ -29,6 +29,12 @@ msgid "< >: image   CH+/-: 9 images"
 msgstr "< >: kuva   CH+/-: 9 kuvaa"
 
 msgid "A cover saved for a folder is also saved as folder.jpg. enigma2 shows it for all files of the folder without an own cover"
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "About TMDB"
 msgstr ""
 
 msgid "Above 360p the trailer is downloaded before it starts. This needs yt-dlp, ffmpeg and free space; without them the 360p stream is played"
@@ -169,6 +175,9 @@ msgstr "Kutista"
 msgid "Collection"
 msgstr "Kokoelma"
 
+msgid "Contributors"
+msgstr ""
+
 msgid "Could not be deleted:"
 msgstr ""
 
@@ -209,6 +218,9 @@ msgid "Dark"
 msgstr ""
 
 msgid "Darkness of the backdrop"
+msgstr ""
+
+msgid "Data and pictures"
 msgstr ""
 
 msgid "Default order"
@@ -307,6 +319,9 @@ msgstr ""
 msgid "INFO: reviews   3: images   5: more"
 msgstr "INFO: arvostelut   3: kuvat   5: lisää"
 
+msgid "Ignored words"
+msgstr ""
+
 msgid "Images"
 msgstr "Kuvat"
 
@@ -351,6 +366,9 @@ msgstr ""
 
 msgid "Last episode"
 msgstr "Viimeisin jakso"
+
+msgid "License"
+msgstr ""
 
 msgid "List end, FF/REW: page   MENU: setup"
 msgstr "Listan loppu, FF/REW: sivu   MENU: asetukset"
@@ -713,6 +731,9 @@ msgstr "Näytä päänäyttelijöiden kuvat tietonäkymässä"
 msgid "Show title logo"
 msgstr ""
 
+msgid "Shows information about movies and series from The Movie Database (TMDB)."
+msgstr ""
+
 msgid "Shows only (news, reality, talk)"
 msgstr ""
 
@@ -728,11 +749,17 @@ msgstr ""
 msgid "Sort and filter"
 msgstr ""
 
+msgid "Source code"
+msgstr ""
+
 msgid "Spoken languages"
 msgstr "Puhutut kielet"
 
 msgid "Stop the running movie first."
 msgstr "Pysäytä ensin toistettava elokuva."
+
+msgid "Streaming providers"
+msgstr ""
 
 msgid "Streaming:"
 msgstr "Suoratoisto:"
@@ -792,6 +819,9 @@ msgstr ""
 msgid "There are no saved files."
 msgstr ""
 
+msgid "This product uses the TMDB API but is not endorsed or certified by TMDB."
+msgstr ""
+
 msgid "Timer"
 msgstr ""
 
@@ -819,11 +849,17 @@ msgstr "Traileria ei voitu toistaa."
 msgid "Trailers"
 msgstr "Trailerit"
 
+msgid "Translations"
+msgstr ""
+
 msgid "Trending today"
 msgstr "Tänään pinnalla"
 
 msgid "Upcoming movies"
 msgstr "Tulevia elokuvia"
+
+msgid "Version"
+msgstr ""
 
 msgid "Very dark"
 msgstr ""
@@ -833,6 +869,9 @@ msgstr ""
 
 msgid "Vignette"
 msgstr "Lyhyt esittelyvideo"
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
+msgstr ""
 
 msgid "Works"
 msgstr ""

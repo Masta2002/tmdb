@@ -15,7 +15,7 @@ from time import monotonic
 from Components.config import config
 from Components.UsageConfig import defaultMoviePath
 
-from . import tmdbdata as td
+from .tmdbdata import formatHelper, titleHelper
 
 
 class Recordings:
@@ -53,8 +53,8 @@ class Recordings:
 			meta = {}
 			for root in self.folders():
 				for path, stem, folder in self.videos(root, end):
-					meta[path] = self.meta.get(path) or self.read_meta(path)
-					item = td.video_facts(stem, basename(folder), basename(dirname(folder)), *meta[path])
+					meta[path] = self.meta.get(path) or self.readMeta(path)
+					item = titleHelper.videoFacts(stem, basename(folder), basename(dirname(folder)), *meta[path])
 					item["path"] = path
 					for key in item["keys"]:
 						index.setdefault(key, []).append(item)
@@ -70,28 +70,28 @@ class Recordings:
 					print(f"[TMDB] recordings: {root} takes too long, stopped in {folder}")
 					return
 				stem, ext = splitext(name)
-				if ext.lower() in td.VIDEO_EXT and not name.startswith((".", "timeshift")):
+				if ext.lower() in titleHelper.VIDEO_EXT and not name.startswith((".", "timeshift")):
 					yield join(folder, name), stem, folder.rstrip("/")
 
 	@staticmethod
-	def read_meta(path):
+	def readMeta(path):
 		if not path.endswith(".ts"):
 			return "", ""
 		try:
 			with open(f"{path}.meta", encoding="utf-8", errors="replace") as handle:
-				lines = [handle.readline().strip() for _number in range(3)]
+				lines = [handle.readline().strip() for x in range(3)]
 			return lines[1], lines[2]
 		except OSError:
 			return "", ""
 
 	def find(self, row, ignore=""):
 		"""Path of the first recording of this list row, "" without one. ignore: the file the list was opened for"""
-		names = td.unique([row["title"], row["otitle"]])
-		for key in set().union(*(td.title_keys(x) for x in names)):
+		names = formatHelper.unique([row["title"], row["otitle"]])
+		for key in set().union(*(titleHelper.titleKeys(x) for x in names)):
 			for item in self.index.get(key, ()):
-				if item["path"] != ignore and td.video_is(item, row["media"], row["year"], names):
+				if item["path"] != ignore and titleHelper.videoIs(item, row["media"], row["year"], names):
 					return item["path"]
 		return ""
 
 
-RECORDINGS = Recordings()
+recordings = Recordings()

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 18:03+0100\n"
 "PO-Revision-Date: 2026-12-20 12:00+0100\n"
 "Last-Translator: Lululla\n"
 "Language-Team: Italian <>\n"
@@ -35,6 +35,12 @@ msgid "< >: image   CH+/-: 9 images"
 msgstr "< >: immagine   CH+/-: 9 immagini"
 
 msgid "A cover saved for a folder is also saved as folder.jpg. enigma2 shows it for all files of the folder without an own cover"
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "About TMDB"
 msgstr ""
 
 msgid "Above 360p the trailer is downloaded before it starts. This needs yt-dlp, ffmpeg and free space; without them the 360p stream is played"
@@ -175,6 +181,9 @@ msgstr "Comprimi"
 msgid "Collection"
 msgstr "Collezione"
 
+msgid "Contributors"
+msgstr ""
+
 msgid "Could not be deleted:"
 msgstr ""
 
@@ -215,6 +224,9 @@ msgid "Dark"
 msgstr ""
 
 msgid "Darkness of the backdrop"
+msgstr ""
+
+msgid "Data and pictures"
 msgstr ""
 
 msgid "Default order"
@@ -313,6 +325,9 @@ msgstr ""
 msgid "INFO: reviews   3: images   5: more"
 msgstr "INFO: recensioni   3: immagini   5: altro"
 
+msgid "Ignored words"
+msgstr ""
+
 msgid "Images"
 msgstr "Immagini"
 
@@ -357,6 +372,9 @@ msgstr ""
 
 msgid "Last episode"
 msgstr "Ultimo episodio"
+
+msgid "License"
+msgstr ""
 
 msgid "List end, FF/REW: page   MENU: setup"
 msgstr "Fine lista, FF/REW: pagina   MENU: setup"
@@ -719,6 +737,9 @@ msgstr "Mostra le foto degli attori principali nella scheda dettagli"
 msgid "Show title logo"
 msgstr ""
 
+msgid "Shows information about movies and series from The Movie Database (TMDB)."
+msgstr ""
+
 msgid "Shows only (news, reality, talk)"
 msgstr ""
 
@@ -734,11 +755,17 @@ msgstr ""
 msgid "Sort and filter"
 msgstr ""
 
+msgid "Source code"
+msgstr ""
+
 msgid "Spoken languages"
 msgstr "Lingue parlate"
 
 msgid "Stop the running movie first."
 msgstr "Ferma prima il film in riproduzione."
+
+msgid "Streaming providers"
+msgstr ""
 
 msgid "Streaming:"
 msgstr "Streaming:"
@@ -798,6 +825,9 @@ msgstr ""
 msgid "There are no saved files."
 msgstr ""
 
+msgid "This product uses the TMDB API but is not endorsed or certified by TMDB."
+msgstr ""
+
 msgid "Timer"
 msgstr ""
 
@@ -825,11 +855,17 @@ msgstr "Impossibile riprodurre il trailer."
 msgid "Trailers"
 msgstr "Trailer"
 
+msgid "Translations"
+msgstr ""
+
 msgid "Trending today"
 msgstr "Di tendenza oggi"
 
 msgid "Upcoming movies"
 msgstr "Prossime uscite"
+
+msgid "Version"
+msgstr ""
 
 msgid "Very dark"
 msgstr ""
@@ -839,6 +875,9 @@ msgstr ""
 
 msgid "Vignette"
 msgstr "Vignette"
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
+msgstr ""
 
 msgid "Works"
 msgstr ""
