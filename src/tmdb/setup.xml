@@ -3,6 +3,7 @@
 		<item level="0" text="Language:" description="Language used for titles, descriptions and trailers">config.plugins.tmdb.lang</item>
 		<item level="0" text="Country (age rating / streaming):" description="Country used for the age rating, the local release date and the streaming providers">config.plugins.tmdb.region</item>
 		<item level="0" text="Show details if single result" description="Open the details directly when the search finds only one result">config.plugins.tmdb.firsthit</item>
+		<item level="0" text="Ignored words" description="Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series">config.plugins.tmdb.ignoredwords</item>
 		<item level="0" text="Show backdrop images" description="Download and show the background image (disable on slow boxes)">config.plugins.tmdb.backdrop</item>
 		<item level="0" text="Darkness of the backdrop" description="How dark the background image is behind the texts" requires="config.plugins.tmdb.backdrop">config.plugins.tmdb.backdropdim</item>
 		<item level="0" text="Mark recorded titles" description="Titles that are already there as a recording or movie file are green in the lists. The folders of the movie list are read for it, this can wake up a hard disk">config.plugins.tmdb.recorded</item>

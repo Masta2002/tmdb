@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 17:09+0100\n"
 "PO-Revision-Date: 2026-12-23 19:20+0200\n"
 "Last-Translator: orlandox\n"
 "Language-Team: orlandox\n"
@@ -306,6 +306,9 @@ msgstr ""
 
 msgid "INFO: reviews   3: images   5: more"
 msgstr "INFO: arvostelut   3: kuvat   5: lisää"
+
+msgid "Ignored words"
+msgstr ""
 
 msgid "Images"
 msgstr "Kuvat"
@@ -833,6 +836,9 @@ msgstr ""
 
 msgid "Vignette"
 msgstr "Lyhyt esittelyvideo"
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
+msgstr ""
 
 msgid "Works"
 msgstr ""

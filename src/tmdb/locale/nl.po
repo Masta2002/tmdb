@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 17:09+0100\n"
 "PO-Revision-Date: 2023-07-16 07:29+0200\n"
 "Last-Translator: Rob van der Does <RobvanderDoes@Gmail.com>\n"
 "Language-Team: none\n"
@@ -313,6 +313,9 @@ msgid "How dark the background image is behind the texts"
 msgstr ""
 
 msgid "INFO: reviews   3: images   5: more"
+msgstr ""
+
+msgid "Ignored words"
 msgstr ""
 
 msgid "Images"
@@ -842,6 +845,9 @@ msgid "Very large"
 msgstr ""
 
 msgid "Vignette"
+msgstr ""
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
 msgstr ""
 
 msgid "Works"

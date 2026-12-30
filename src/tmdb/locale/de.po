@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tmdb\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 17:09+0100\n"
 "PO-Revision-Date: 2023-07-29 21:48+0200\n"
 "Last-Translator: schomi <schomi@vuplus-support.org>\n"
 "Language-Team: schomi <schomi@vuplus-support.org>\n"
@@ -310,6 +310,9 @@ msgstr "Wie dunkel das Hintergrundbild hinter den Texten ist"
 
 msgid "INFO: reviews   3: images   5: more"
 msgstr "INFO: Rezensionen   3: Bilder   5: mehr"
+
+msgid "Ignored words"
+msgstr "Ignorierte Wörter"
 
 msgid "Images"
 msgstr "Bilder"
@@ -837,6 +840,9 @@ msgstr "Sehr groß"
 
 msgid "Vignette"
 msgstr "Vignette"
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
+msgstr "Wörter und Wortgruppen, die vor der Suche aus dem Titel entfernt werden, mit Komma getrennt. Beispiel: Spielfilm, TV-Serie"
 
 msgid "Works"
 msgstr "Werke"

@@ -6,7 +6,7 @@
 # publish it without source code (this version and your modifications).
 #######################################################################
 
-from re import findall, search, sub, I
+from re import compile as re_compile, escape, findall, search, sub, I
 from unicodedata import combining, normalize
 from urllib.parse import urljoin
 
@@ -59,6 +59,10 @@ CUTLIST = ('x264', 'x265', 'hevc', '720p', '1080p', '1080i', '2160p', '4k', 'uhd
 EPG_PREFIXES = ("new:", "live:", "movie:", "film:", "prima tv:", "primatv:", "1a tv:",
 	"elokuva:", "kino:", "serie:", "telefilm:")
 
+# Russian and Ukrainian EPGs: "Х/ф Title" (feature film), "Т/с Title" (series), also "х_ф" in the file name of a recording
+CYRILLIC_PREFIX = (r'^(?:[хтмд]\s?[/_]\s?[фс]|(?:художественный|документальный|анимационный) фильм|телесериал|мультсериал|мультфильм)'
+	r'(?![^\W_])[\s_.:-]*')
+
 EPG_JUNK = (" Director's Cut", " director's cut", "[Uncut]", "Uncut", "Elokuva: ",
 	"Uusi Kino: ", "Kino Klassikko: ", "Kino Suomi: ", "Kino: ")
 
@@ -91,6 +95,31 @@ VIDEO_RANK = {K_TRAILER: 0, "Teaser": 1, "Clip": 2, "Featurette": 3, "Behind the
 # text cleaning
 # --------------------------------------------------------------------------
 
+class IgnoredWords:
+	"""Words and phrases of the setting "Ignored words", they are removed from a title before the search."""
+	def __init__(self):
+		self.setting = ""
+		self.pattern = None
+
+	def update(self, setting):
+		"""setting: separated by commas"""
+		if setting != self.setting:
+			words = sorted({x.strip() for x in setting.split(",")} - {""}, key=len, reverse=True)  # "TV series" before "TV"
+			self.pattern = re_compile(rf"(?<!\w)(?:{'|'.join(escape(x) for x in words)})(?!\w)", I) if words else None
+			self.setting = setting
+
+	def remove(self, text):
+		return self.pattern.sub(" ", text) if self.pattern else text
+
+
+ignored_words = IgnoredWords()
+
+
+def _unless_empty(new, old):
+	"""A title that consists of ignored words only is kept."""
+	return new if any(x.isalnum() for x in new) else old
+
+
 def clean_end(text):
 	low = text.lower()
 	for ext in VIDEO_EXT:
@@ -111,6 +140,8 @@ def clean_text(text):
 	"""Turn an EPG title / recording file name into a search string."""
 	text = clean_end(str(text or ""))
 	text = sub(r'^\d{8} \d{4} - [^-]+ - ', '', text)  # enigma2 recording "YYYYMMDD HHMM - Channel - Title"
+	text = _unless_empty(ignored_words.remove(text), text).strip()
+	text = _unless_empty(sub(CYRILLIC_PREFIX, '', text, flags=I), text)
 	for word in CUTLIST:  # release tags only between separators: "The Complete Guide" keeps "Complete"
 		text = sub(r'[-_.+]' + word + r'(?=[-_.+]|$)', '+', text, flags=I)
 	# a year only in file name style ("Alien.1979.1080p", "Alien (1979)"): "Blade Runner 2049" keeps its number

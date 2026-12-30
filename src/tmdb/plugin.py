@@ -56,6 +56,7 @@ config.plugins.tmdb.themoviedb_coversize = ConfigSelection(default="w500", choic
 config.plugins.tmdb.lang = ConfigSelection(default=DEFAULT_LANG, choices=LANGUAGES)
 config.plugins.tmdb.region = ConfigSelection(default=DEFAULT_REGION, choices=REGIONS)
 config.plugins.tmdb.fontsize = ConfigSelection(default="100", choices=[("100", _("Normal")), ("115", _("Larger")), ("130", _("Very large"))])
+config.plugins.tmdb.ignoredwords = ConfigText(default="", fixed_size=False)  # separated by commas
 config.plugins.tmdb.firsthit = ConfigYesNo(default=True)
 config.plugins.tmdb.backdrop = ConfigYesNo(default=True)
 config.plugins.tmdb.backdropdim = ConfigSelection(default="100", choices=[("70", _("Bright")), ("85", _("Medium")), ("100", _("Dark")), ("115", _("Very dark"))])

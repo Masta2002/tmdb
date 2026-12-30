@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:24+0100\n"
+"POT-Creation-Date: 2026-12-30 17:09+0100\n"
 "PO-Revision-Date: 2026-12-20 12:00+0100\n"
 "Last-Translator: Lululla\n"
 "Language-Team: Italian <>\n"
@@ -312,6 +312,9 @@ msgstr ""
 
 msgid "INFO: reviews   3: images   5: more"
 msgstr "INFO: recensioni   3: immagini   5: altro"
+
+msgid "Ignored words"
+msgstr ""
 
 msgid "Images"
 msgstr "Immagini"
@@ -839,6 +842,9 @@ msgstr ""
 
 msgid "Vignette"
 msgstr "Vignette"
+
+msgid "Words and phrases that are removed from a title before the search, separated by commas. Example: feature film, TV series"
+msgstr ""
 
 msgid "Works"
 msgstr ""

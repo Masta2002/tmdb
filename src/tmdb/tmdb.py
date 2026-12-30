@@ -215,6 +215,7 @@ def apply_settings(*_args):
 	if tmdb.USE_BEARER_AUTH and not BEARER_SUPPORT:
 		print("[TMDB] a v4 read access token needs tmdbsimple 2.9.8 or newer, use the v3 API key")
 	SESSION.verify = config.plugins.tmdb.cert.value
+	td.ignored_words.update(config.plugins.tmdb.ignoredwords.value)
 
 
 def lang():
