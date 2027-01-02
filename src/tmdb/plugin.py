@@ -94,6 +94,11 @@ config.plugins.tmdb.cert = ConfigYesNo(default=True)
 config.plugins.tmdb.apiKey = ConfigText(default="intern", fixed_size=False)
 
 
+def open_search(session, *args, **kwargs):
+	"""Other plugins open the search with this name (OeMediathek), do not rename it."""
+	pluginHelper.openSearch(session, *args, **kwargs)
+
+
 def movielist(session, service, **kwargs):
 	info = eServiceCenter.getInstance().info(service)
 	path = service.getPath()
